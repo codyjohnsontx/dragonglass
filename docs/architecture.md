@@ -291,7 +291,8 @@ its hidden editor shows no cursor and goes stale when the note changes.
 ends of the note, after `unlinkDraft` turns each `[[link]]` that resolves to a
 vault note into its alias or note name (models sometimes link names in a line
 despite the rules; anything that resolves to nothing stays, since `[[...]]` is
-also a Fountain note and a link to a missing note cannot be told from one),
+also a Fountain note and a link to a missing note cannot be told from one;
+brackets pair up, so a link written inside a note stays with the note),
 and `proposeDraftInsert` turns that into a
 `ProposalEngine.proposeRewrite` proposal: the engine re-reads the note and
 refuses when it differs from the editor text (an unsaved edit), then the

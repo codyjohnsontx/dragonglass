@@ -137,8 +137,8 @@ export function insertDraftText(before: string, from: number, to: number, draft:
 	return `${head}${open}${text}${close}${tail}`;
 }
 
-/** A one-line `[[target]]`, `[[target#heading]]` or `[[target|alias]]` that is not an embed. */
-const DRAFT_LINK = /(?<!!)\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/g;
+/** The inside of a one-line `[[target]]`, `[[target#heading]]` or `[[target|alias]]`. */
+const DRAFT_LINK = /^([^[\]\n|#]+)(?:#[^[\]\n|]*)?(?:\|([^[\]\n]*))?$/;
 
 /**
  * The draft with each [[link]] to a vault note turned into the text it reads
@@ -147,13 +147,42 @@ const DRAFT_LINK = /(?<!!)\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/g
  * anyway, and a script has no use for them. `[[...]]` is also how Fountain
  * writes a note, so anything that names no vault note stays as written: a
  * note such as [[Kael should sound tired here]], or a link to a missing note,
- * which cannot be told from one.
+ * which cannot be told from one. Brackets pair up, so a note keeps any link
+ * written inside it, and an embed is left alone.
  */
 export function unlinkDraft(draft: string, resolve: LinkResolver): string {
-	return draft.replace(DRAFT_LINK, (link, target: string, alias: string | undefined) => {
-		if (resolve(target.trim()) === null) return link;
-		return alias?.trim() || baseName(target.trim());
-	});
+	let out = '';
+	let at = 0;
+	for (let open = draft.indexOf('[[', at); open >= 0; open = draft.indexOf('[[', at)) {
+		const close = closingBrackets(draft, open);
+		if (close < 0) {
+			// Unclosed: the brackets are text, and what follows is read as usual.
+			out += draft.slice(at, open + 2);
+			at = open + 2;
+			continue;
+		}
+		const whole = draft.slice(open, close + 2);
+		const link = draft[open - 1] === '!' ? null : DRAFT_LINK.exec(whole.slice(2, -2));
+		const text = link && resolve(link[1]!.trim()) !== null ? link[2]?.trim() || baseName(link[1]!.trim()) : whole;
+		out += draft.slice(at, open) + text;
+		at = close + 2;
+	}
+	return out + draft.slice(at);
+}
+
+/** Where the `]]` that closes the `[[` at `open` starts, counting the pairs inside it; -1 when it is never closed. */
+function closingBrackets(text: string, open: number): number {
+	let depth = 0;
+	for (let i = open; i < text.length - 1; i++) {
+		if (text.startsWith('[[', i)) {
+			depth++;
+			i++;
+		} else if (text.startsWith(']]', i)) {
+			if (--depth === 0) return i;
+			i++;
+		}
+	}
+	return -1;
 }
 
 /** True when `path` lies inside the script folder (vault-relative, any depth); false with no folder set. */

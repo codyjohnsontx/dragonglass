@@ -490,6 +490,11 @@ describe('insert proposal', () => {
 			// A Fountain note names no vault note: it stays, on its own line, inline, or across lines.
 			const fountainNotes = '[[Kael should sound tired here]]\n\nKAEL\nAgain. [[beat]]\n\n[[A note that\nruns on]]';
 			expect(unlinkDraft(fountainNotes, resolve)).toBe(fountainNotes);
+			// A link written inside a Fountain note is part of the note, on one line or across lines; a link after it still turns into text.
+			const nested = '[[Direction:\nAsk [[Kael]] about this]]\n\n[[Ask [[Mira|her]] first]] then [[Kael]].';
+			expect(unlinkDraft(nested, resolve)).toBe('[[Direction:\nAsk [[Kael]] about this]]\n\n[[Ask [[Mira|her]] first]] then Kael.');
+			// An unclosed note leaves the rest of the draft to be read as usual.
+			expect(unlinkDraft('[[Unclosed note\n\nMIRA\nYou came, [[Kael]].', resolve)).toBe('[[Unclosed note\n\nMIRA\nYou came, Kael.');
 			// A link to a note that does not exist cannot be told from a Fountain note, so it stays too.
 			expect(unlinkDraft('Ask the [[Ghost note]].', resolve)).toBe('Ask the [[Ghost note]].');
 			// An embed and a lone bracket are not links in the line.
