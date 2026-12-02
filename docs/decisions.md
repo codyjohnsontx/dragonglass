@@ -762,7 +762,9 @@ nothing and the card says so (`notesUnchecked`, `canonUnchecked`,
 a true flag dropped is lost. Every drop is counted on the card, so a check
 that lost flags to a pass does not read as a check that found less.
 
-Cost: a check is now three to four model requests instead of one or two,
+Cost: a check is now two to four model requests instead of one (the first
+check and the hunt, then verification and the canon pass when there are flags
+for them), plus any tool rounds in the first check and the hunt,
 about three times the first turn on a local model, and the hunt runs on a
 clean first check too, since a miss is most likely exactly then. The passes'
 tokens and requests land on the reply so the usage line is honest about it.
@@ -800,7 +802,7 @@ and now citing Kael's note, both times found by the hunt. With the scene
 reversed so its lines contradict the canon note, the canon pass dropped none
 of the six flags that reached it, and the lines were caught 6 of 10 both ways.
 Median check time went from 16 to 93 seconds to 59 to 214 on these scenes,
-since a check is two to three requests and verification reads whole notes; no
+since a check is two to four requests and verification reads whole notes; no
 run of the 30 took over 5 minutes, though an earlier measurement saw the model
 think in circles on the canon-versus-lore tension for 98 minutes and give no
 list. Pass verdicts are read only from `FLAG n: WORD` rows inside the fenced

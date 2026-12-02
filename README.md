@@ -383,8 +383,9 @@ overriding the lore the flag cites, and drops those. A flag whose note did not
 fit in full is never dropped by the second reading. The card says what each
 pass dropped, and when a pass gave no answer (then nothing is dropped). The status
 line under the reply names the pass that is running. A check therefore takes
-several model requests, roughly three times the first turn on a local model;
-the usage line counts them.
+two to four model requests (the first check and the hunt, then verification
+and the canon pass when there are flags for them), plus any tool rounds,
+roughly three times the first turn on a local model; the usage line counts them.
 
 The **sequel canon note** (`Sequel canon.md` unless you change it under
 Settings → Writing) records deliberate changes to the original lore. Write it
@@ -469,8 +470,9 @@ ways (once flagged, then dropped by verification) and the other plants were
 found 10 times of 15 against 7; with a changed birthplace, an agreeing line
 reached the card in 0 of 5 runs against 4 of 5, and the canon pass dropped
 none of the six flags on lines that contradict the canon note. The cost is
-time: a check is two to three model requests, and the median check took 59 to
-214 seconds against 16 to 93, with no run over 5 minutes in these 30. Use
+time: a check is two to four model requests plus any tool rounds, and the
+median check took 59 to 214 seconds against 16 to 93, with no run over 5
+minutes in these 30. Use
 Intentional on a false flag: a line it records is never flagged again.
 Drafting with the canon note is not verified to follow it. Asked for a short
 scene where Kael names his birthplace, with the canon note moving it to

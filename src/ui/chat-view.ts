@@ -944,6 +944,7 @@ export class ChatView extends ItemView {
 				if (!wrap) break;
 				if (!this.liveStatusEl) this.liveStatusEl = wrap.createDiv({ cls: 'dg-live-status' });
 				this.statusPinned = true;
+				this.turnStartedAt = Date.now();
 				this.setLiveStatus(ev.message);
 				this.scrollToBottom();
 				break;
