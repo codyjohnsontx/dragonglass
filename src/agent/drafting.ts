@@ -165,8 +165,9 @@ export function isScriptNote(path: string, scriptFolder: string): boolean {
 /**
  * Insert a draft version into the note the user has open, as a proposal for
  * the review: the editor's text with the draft over the selection or at the
- * cursor, its links to vault notes turned into text (`unlinkDraft`). The engine re-reads the note and refuses when it differs from the
- * editor (an unsaved edit) so the proposal is built against what the user
+ * cursor, its links to vault notes turned into text (`unlinkDraft`). The
+ * engine re-reads the note and refuses when it differs from the editor (an
+ * unsaved edit) so the proposal is built against what the user
  * sees, and the usual freshness check guards the apply. The summary names
  * the note, and says so when it is outside the script folder.
  */

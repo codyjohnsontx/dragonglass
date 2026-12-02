@@ -338,8 +338,9 @@ over the selected text if there is one, otherwise at the cursor, with a blank
 line either side. A `[[link]]` to one of your notes that the model left in the
 scene goes in as plain text (its alias, or the note's name); Fountain notes
 such as `[[Kael should sound tired here]]` stay as written, and so does a link
-to a note that does not exist, which cannot be told from one. The note must be in editing view, since Reading view has no
-cursor; Insert asks you to switch if it is not. The insert is a proposal like
+to a note that does not exist, which cannot be told from one. The note must be
+in editing view, since Reading view has no cursor; Insert asks you to switch if
+it is not. The insert is a proposal like
 any other edit: the diff shows under the card, and nothing is written until you
 approve it.
 
