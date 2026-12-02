@@ -707,7 +707,8 @@ all 4 used it, but every run with the canon note also called write tools (15
 calls over the 5), against 1 of 3 control runs with no canon note. Those calls
 are proposals awaiting review, so nothing is written, but the fifth run gave no
 draft at all. Both limits are accepted for now; a second pass is separate work.
-Decision 24 later took the write tools away from draft requests.
+Decision 24 later took the write tools away from the draft requests it
+recognises.
 
 What Fix it and Intentional are: proposals, like Insert. The proposal hangs off
 the issue rather than a tool message, so it joins no batch and is not replayed
