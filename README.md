@@ -487,10 +487,10 @@ note, 2 gave a draft, both saying Ashfall, the third answered with a malformed
 reply and no draft, and 1 called write tools. Nothing was written in any run,
 since every write waits for review. A draft request from a script note now
 goes without the write tools: measured again through the plugin's send outside
-Obsidian, five runs each, main called write tools in all 5 canon runs (8 edit
-proposals) and gave 5 drafts, all Frosthaven; the change called none, and gave
-4 drafts, all Frosthaven, with one run ending in an empty reply. Without the
-canon note neither called write tools.
+Obsidian, five runs each, before this the model called write tools in all 5
+canon runs (8 edit proposals) and gave 5 drafts, all Frosthaven; now it calls
+none, and gave 4 drafts, all Frosthaven, with one run ending in an empty reply.
+Without the canon note no run called write tools, before or after.
 Real OpenAI, Anthropic and Gemini keys were not available on the build
 machine; those wire formats are tested against shapes from the official API
 documentation. The custom endpoint has not been run against Moonshot,

@@ -839,11 +839,12 @@ tools either.
 
 Measured on qwen3:8b with `DragonglassCore.send` itself outside Obsidian,
 five runs each, on the Frosthaven scene whose lines say Ashfall, asking for a
-three-line scene where Kael names his birthplace. With the canon note, main
-offered all five write tools and every run called them (8 edit proposals over
-5 runs); the branch offered none and no run called one. Main gave 5 drafts, all
-with Kael born in Frosthaven; the branch gave 4, all Frosthaven, and one run
-read two notes and ended with an empty reply. Without the canon note neither
-called write tools, and the drafts all said Ashfall (4 of 5 before, one being
-a malformed reply, and 5 of 5 after). Median time was about the same (55 and
+three-line scene where Kael names his birthplace. With the canon note, before
+this decision the send offered all five write tools and every run called them
+(8 edit proposals over 5 runs); after it the send offered none and no run
+called one. Before, the runs gave 5 drafts, all with Kael born in Frosthaven;
+after, 4, all Frosthaven, and one run read two notes and ended with an empty
+reply. Without the canon note no run called write tools, before or after,
+and the drafts all said Ashfall (4 of 5 before, one being a malformed reply,
+and 5 of 5 after). Median time was about the same (55 and
 52 seconds with canon).

@@ -111,10 +111,10 @@ without redesigning the provider or tool architecture.
 4. **Canvas**: read `.canvas` JSON, propose new boards and node/edge edits as
    reviewed file operations with schema validation.
 5. **Bases**: read and propose `.base` files once the format is stable.
-7. **Semantic retrieval**: optional local embeddings (Ollama embed models)
+6. **Semantic retrieval**: optional local embeddings (Ollama embed models)
    fused with the keyword index, only if a measurement on a real vault shows
    they help; never required.
-8. **Cost estimates** for paid providers from a maintained price table,
+7. **Cost estimates** for paid providers from a maintained price table,
    clearly labelled as estimates.
-9. **Mobile check**: the code avoids Node/Electron APIs, but the UI has only
+8. **Mobile check**: the code avoids Node/Electron APIs, but the UI has only
    been exercised on desktop.
