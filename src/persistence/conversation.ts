@@ -238,6 +238,7 @@ function sanitizeLoreCheck(m: StoredMessage): StoredMessage {
 			...(r['notesUnchecked'] === true ? { notesUnchecked: true as const } : {}),
 			...(typeof r['canonDropped'] === 'number' ? { canonDropped: r['canonDropped'] } : {}),
 			...(r['canonUnchecked'] === true ? { canonUnchecked: true as const } : {}),
+			...(r['passesStopped'] === true ? { passesStopped: true as const } : {}),
 			...(typeof r['requests'] === 'number' ? { requests: r['requests'] } : {}),
 			...(typeof r['loreCut'] === 'number' ? { loreCut: r['loreCut'] } : {}),
 		},

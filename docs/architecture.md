@@ -358,18 +358,21 @@ on a line not yet listed is added; one on a listed line is not a second claim;
 its flags that fail grounding join `leftOut`; a hunt with no list sets
 `huntFailed`. **Verification** (`verifyFlagsAgainstNotes`) is one tool-free
 request that lists every flag left with the script and the text of each note
-cited, read from the vault and cut to the note budget, and asks per flag
+cited, read from the vault and cut to what the script leaves of the note
+budget, and asks per flag
 whether the note CONTRADICTS the line or is CONSISTENT with it; consistent
 flags are dropped (`notesDropped`). The **canon pass**
 (`checkFlagsAgainstCanon`) runs when a canon note went with the check and
-flags remain: one request with the canon note and the flags, asking per flag
+flags remain: one request with the canon note, cut to the note budget, and
+the flags, asking per flag
 whether the note COVERS the line, CONTRADICTS it or is SILENT; covered flags
 are dropped (`canonDropped`). Each pass answers in a fenced block of `FLAG n:
 VERDICT` rows (`parseFlagVerdicts`: rows inside the reply's blocks when it has
 any, so the rules' example quoted outside one is not a verdict; a flag with no
 row is kept). A pass that gives no verdict, or whose request fails, drops
 nothing and sets `notesUnchecked` or `canonUnchecked`. Stop ends the passes
-where it finds them. The passes' reasoning and tokens land on the reply
+where it finds them and sets `passesStopped` instead, as it does when it
+lands before the passes start. The passes' reasoning and tokens land on the reply
 (`thinking`, `usage`, and `requests` for the usage line), the notes the hunt
 read go in the reply's `sources` so the sources list has them, and nothing of
 the passes joins the conversation: the model never sees them on a later turn.
@@ -380,7 +383,8 @@ does not replace it.
 `ui/lore-card.ts` renders it in place of the reply: a header with the count,
 then each issue as its line, what the vault says with the note linked, and
 Fix it and Intentional. Below the list go only the limits of the check: flags
-left out, flags the passes dropped and a pass that gave no verdict or no list,
+left out, flags the passes dropped, a pass that gave no verdict or no list
+and passes Stop cut short,
 how much of a script too long for the context was shown (selecting
 the rest checks it), how much of a canon note too long for it was shown
 (`canonShown`), how many notes the script names were cut, dropped or past the 12 (`loreCut`),

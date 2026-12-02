@@ -245,7 +245,8 @@ export class DragonglassCore {
 						const issues = lore && ev.toolCalls.length === 0 ? parseLoreBlock(ev.content) : null;
 						if (lore && issues) {
 							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
-							if (!opts.signal.aborted) await this.lorePasses(conv, current, current.loreCheck, lore, context, canon, userMsg.id, noteTokens, run, opts);
+							if (opts.signal.aborted) current.loreCheck.passesStopped = true;
+							else await this.lorePasses(conv, current, current.loreCheck, lore, context, canon, userMsg.id, noteTokens, run, opts);
 						}
 					}
 					this.store.touch(conv);

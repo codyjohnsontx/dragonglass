@@ -92,6 +92,7 @@ export function loreNotes(check: LoreCheckRecord): string[] {
 	if (check.readNoLore) notes.push('The model read no lore notes, so nothing was checked. Run the check again.');
 	if (check.shown) notes.push(`Only the first ${percentShown(check.shown)}% fit in the model's context. Select the rest to check it.`);
 	if (check.canonShown) notes.push(`Only the first ${percentShown(check.canonShown)}% of the sequel canon note fit in the model's context, so a change further down can still be flagged.`);
+	if (check.passesStopped) notes.push('Stopped before the later checks were done, so a flag can still be false or a contradiction missed.');
 	if (check.huntFailed) notes.push('The second check gave no list, so a contradiction the first missed can still be missed.');
 	const reread = check.notesDropped ?? 0;
 	if (reread > 0) notes.push(`${reread} ${reread === 1 ? 'flag was' : 'flags were'} dropped: read again, the note cited does not contradict the line.`);
