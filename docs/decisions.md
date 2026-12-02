@@ -748,7 +748,7 @@ flags too, so a second run's false flags get the same reading as the first's.
 The canon pass is last and only with a canon note, over whatever is left.
 
 What a pass may do: drop, never add or rewrite. Verification drops a flag the
-model finds consistent with its note, the canon pass drops a flag the canon
+model finds consistent with its note, shown in full, the canon pass drops a flag the canon
 note covers, and the hunt adds a flag only on a line not yet listed (a line is
 listed once). A pass that gives no verdict, or whose request fails, drops
 nothing and the card says so (`notesUnchecked`, `canonUnchecked`,

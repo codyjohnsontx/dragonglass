@@ -488,10 +488,11 @@ export interface FlagPassOptions {
 
 /**
  * One tool-free request over the flags, keeping those whose verdict is not in
- * `drop`. A flag with no verdict is kept, and a reply with none, or a failed
- * request, keeps them all and is reported as failed.
+ * `drop`, and those `keep` holds whatever their verdict. A flag with no
+ * verdict is kept, and a reply with none, or a failed request, keeps them all
+ * and is reported as failed.
  */
-async function flagPass<T extends string>(provider: Provider, model: string, issues: LoreIssue[], messages: ChatMessage[], words: readonly T[], drop: T, signal: AbortSignal, opts: FlagPassOptions): Promise<FlagPassResult> {
+async function flagPass<T extends string>(provider: Provider, model: string, issues: LoreIssue[], messages: ChatMessage[], words: readonly T[], drop: T, signal: AbortSignal, opts: FlagPassOptions, keep: (issue: LoreIssue) => boolean = () => false): Promise<FlagPassResult> {
 	let content = '';
 	let thinking = '';
 	let usage: Usage | undefined;
@@ -509,7 +510,7 @@ async function flagPass<T extends string>(provider: Provider, model: string, iss
 	}
 	const verdicts = parseFlagVerdicts(content, issues.length, words);
 	if (verdicts.every((v) => v === undefined)) return failed();
-	const kept = issues.filter((_, i) => verdicts[i] !== drop);
+	const kept = issues.filter((issue, i) => verdicts[i] !== drop || keep(issue));
 	return { issues: kept, dropped: issues.length - kept.length, thinking, ...(usage ? { usage } : {}) };
 }
 
@@ -526,15 +527,19 @@ export const NOTE_VERDICTS: readonly NoteVerdict[] = ['contradicts', 'consistent
  * The verification's request: the flags, the script for each line's context
  * (a scene heading's time and place bear on a line) and the notes cited as
  * they are in the vault, cut to what the script leaves of the note budget, as
- * on a send.
+ * on a send. `partial` names the notes cited that are cut or missing: the
+ * verdict on a flag citing one cannot clear it, since what contradicts the
+ * line may be in the part not shown.
  * The question is the one the first check was asked, put to a reader with
  * nothing else to find: does this note state a fact this line makes false?
  */
-export function verifyFlagsMessages(issues: readonly LoreIssue[], notes: ReadonlyMap<string, string>, scope: string, scriptPath: string, maxCharsPerNote: number, noteTokens: number | undefined): ChatMessage[] {
+export function verifyFlagsMessages(issues: readonly LoreIssue[], notes: ReadonlyMap<string, string>, scope: string, scriptPath: string, maxCharsPerNote: number, noteTokens: number | undefined): { messages: ChatMessage[]; partial: Set<string> } {
 	const paths = [...notes.keys()];
 	const caps = allocateTokens(paths.map((p) => estimateTokens(notes.get(p)!.slice(0, maxCharsPerNote))), noteTokens === undefined ? undefined : noteTokens - estimateTokens(scope));
+	const partial = new Set(issues.map((i) => i.notePath).filter((p) => !notes.has(p)));
 	const blocks = paths.map((p, i) => {
 		const { body, note } = truncateContent(notes.get(p)!, maxCharsPerNote, caps[i]);
+		if (note) partial.add(p);
 		return `<<<note path="${attr(p)}">>>\n${defuse(body)}${note}\n<<<end note>>>`;
 	});
 	const text = [
@@ -553,16 +558,17 @@ export function verifyFlagsMessages(issues: readonly LoreIssue[], notes: Readonl
 		].join('\n'),
 		replyFormat('verify', 'contradicts'),
 	].join('\n\n');
-	return [
+	const messages: ChatMessage[] = [
 		{ role: 'system', content: PASS_SYSTEM("reading the flags of a lore check against the notes they cite") },
 		{ role: 'user', content: text },
 	];
+	return { messages, partial };
 }
 
-/** Verification: drop the flags whose note, read again, does not contradict the line. `notes` holds the text of each note cited, by path. */
+/** Verification: drop the flags whose note, shown in full and read again, does not contradict the line. `notes` holds the text of each note cited, by path. */
 export function verifyFlagsAgainstNotes(provider: Provider, model: string, issues: LoreIssue[], notes: ReadonlyMap<string, string>, scope: string, scriptPath: string, signal: AbortSignal, opts: FlagPassOptions & { noteTokens?: number } = {}): Promise<FlagPassResult> {
-	const messages = verifyFlagsMessages(issues, notes, scope, scriptPath, opts.maxCharsPerNote ?? DEFAULT_SETTINGS.maxCharsPerNote, opts.noteTokens);
-	return flagPass(provider, model, issues, messages, NOTE_VERDICTS, 'consistent', signal, opts);
+	const { messages, partial } = verifyFlagsMessages(issues, notes, scope, scriptPath, opts.maxCharsPerNote ?? DEFAULT_SETTINGS.maxCharsPerNote, opts.noteTokens);
+	return flagPass(provider, model, issues, messages, NOTE_VERDICTS, 'consistent', signal, opts, (issue) => partial.has(issue.notePath));
 }
 
 // ----- the canon pass

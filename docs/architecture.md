@@ -361,7 +361,8 @@ request that lists every flag left with the script and the text of each note
 cited, read from the vault and cut to what the script leaves of the note
 budget, and asks per flag
 whether the note CONTRADICTS the line or is CONSISTENT with it; consistent
-flags are dropped (`notesDropped`). The **canon pass**
+flags are dropped (`notesDropped`), except those whose note was cut or could
+not be read, which are kept whatever the verdict. The **canon pass**
 (`checkFlagsAgainstCanon`) runs when a canon note went with the check and
 flags remain: one request with the canon note, cut to the note budget, and
 the flags, asking per flag

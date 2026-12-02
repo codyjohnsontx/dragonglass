@@ -82,7 +82,7 @@ export function liveProposal(issue: LoreIssue, proposals: Readonly<Record<string
 /** The line a check with nothing to list shows, claiming only what it covered; null with issues, or when nothing was checked. */
 export function cleanMessage(check: LoreCheckRecord): string | null {
 	if (check.issues.length > 0 || check.readNoLore) return null;
-	if (check.leftOut) return 'No contradictions that could be verified.';
+	if (check.leftOut || check.huntFailed || check.passesStopped) return 'No contradictions that could be verified.';
 	return check.shown || check.canonShown || check.loreCut ? "No contradictions in what fit in the model's context." : 'No contradictions with the vault.';
 }
 
