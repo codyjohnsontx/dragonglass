@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildSystemPrompt, ContextItem, formatContextBlock, toProviderMessages, vaultMap } from '../src/agent/context';
 import {
+	asksForDraft,
 	draftingFor,
 	draftingForSend,
 	draftingRules,
@@ -245,6 +246,49 @@ describe('drafting rules in the system prompt', () => {
 		const plain: StoredMessage = { id: 'a', role: 'assistant', content: 'Sure.', createdAt: 1 };
 		expect(followsDraft([drafted, user('Why?'), plain, user('Make Kael colder.')], 'Script/Scene 3.md')).toBe(false);
 		expect(followsDraft([user('Make Kael colder.')], null)).toBe(false);
+	});
+
+	it('recognises a first draft request from a script note, and leaves note asks, revisions and chat alone', () => {
+		const script = draftingFor('Script/Scene 14.md', 'INT. COUNCIL HALL - DAY\n\nKAEL\nAshfall.\n');
+		const asks = (text: string) => asksForDraft(text, script);
+		// Draft asks, in the phrasings measured and the ones the drafting rules invite.
+		for (const text of [
+			'Draft a very short scene, three lines at most, where Kael tells Mira the name of the place where he was born.',
+			'draft the gate scene',
+			'Can you draft the moment Mira learns the truth?',
+			'Please draft Kael and Mira at the gate, at night.',
+			"Let's draft the next beat.",
+			'Give me a rough draft of the council confrontation.',
+			'Write a scene where Kael kneels before the Council.',
+			'Write the dialogue for their goodbye.',
+			'Write me three lines where Mira refuses him.',
+			'Sketch the exchange between Kael and the elders.',
+			'Compose a short monologue for Kael about Frosthaven.',
+			'Kael finally tells Mira about the mine. Draft it.',
+		])
+			expect(asks(text), text).toBe(true);
+		// Revisions of text already in the note, and asks that name a note or a change to one, keep the write tools.
+		for (const text of [
+			'Rewrite this scene so Kael is colder.',
+			'Revise the selected lines.',
+			'Fix the dialogue in this scene.',
+			'Draft a scene and insert it at the cursor.',
+			'Write the scene and put it at the end of the script.',
+			'Draft the gate scene and add it to Scene 14.',
+			'Draft a scene in [[Scene 15]].',
+			'Write a new scene into Script/Scene 15.md.',
+			'Draft a scene, then create a note for the new place.',
+			'Write a scene note for the gate.',
+			'Update the Kael note with his birthplace.',
+			'Create a note about Frosthaven.',
+		])
+			expect(asks(text), text).toBe(false);
+		// Ordinary chat.
+		for (const text of ['Who is Kael?', 'Where was Kael born?', 'What happens in this scene?', 'Find the scene where Kael kneels.', 'Write a summary of the lore about Ashfall.', 'Is the draft folder empty?'])
+			expect(asks(text), text).toBe(false);
+		// Only from a script note: open in the script folder or attached.
+		expect(asksForDraft('Draft the gate scene.', draftingFor(null, null))).toBe(false);
+		expect(asksForDraft('Draft the gate scene.', { ...draftingFor(null, null), withheld: true })).toBe(false);
 	});
 
 	it('names the format to match and shows a sample of the open note as data', () => {

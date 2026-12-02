@@ -345,9 +345,11 @@ any other edit: the diff shows under the card, and nothing is written until you
 approve it.
 
 Right after a draft, a message that names no note is taken as being about the
-draft, and the model cannot propose note edits on that turn. To change a note
-then, name it with a `[[link]]`, a `.md` path, the word "note" or the open
-note's title.
+draft, and the model cannot propose note edits on that turn. The same goes for
+a request for a new scene ("Draft ...", or "write" with scene, dialogue, beat
+and the like) sent with a script note open or attached. To change a note on
+such a turn, name it with a `[[link]]`, a `.md` path, the word "note" or the
+open note's title, or say what to change ("add", "insert", "update", "rewrite").
 
 An optional **Script folder** setting (Settings → Dragonglass AI → Writing)
 names the folder that holds your screenplay. Notes in it are the script, not
@@ -396,8 +398,8 @@ your own words is put to the model once more for every flag a check finds, and
 a flag on a line the note covers, or resting on lore it overrides, is dropped;
 how often that holds depends on
 the model (figures under "What works"). A draft is not guaranteed to follow
-the canon note, and with one present a small model often proposes edits to your
-notes alongside or instead of the draft; nothing changes unless you approve one.
+the canon note. A draft request sent from a script note goes without the
+write tools, so the model does not propose note edits beside the draft.
 
 ## What works
 
@@ -483,7 +485,12 @@ gave no draft and proposed note edits instead. The model called write tools in
 all 5 of those runs, 15 calls in total. In 3 control runs without the canon
 note, 2 gave a draft, both saying Ashfall, the third answered with a malformed
 reply and no draft, and 1 called write tools. Nothing was written in any run,
-since every write waits for review.
+since every write waits for review. A draft request from a script note now
+goes without the write tools: measured again through the plugin's send outside
+Obsidian, five runs each, main called write tools in all 5 canon runs (8 edit
+proposals) and gave 5 drafts, all Frosthaven; the change called none, and gave
+4 drafts, all Frosthaven, with one run ending in an empty reply. Without the
+canon note neither called write tools.
 Real OpenAI, Anthropic and Gemini keys were not available on the build
 machine; those wire formats are tested against shapes from the official API
 documentation. The custom endpoint has not been run against Moonshot,

@@ -91,28 +91,26 @@ without redesigning the provider or tool architecture.
   when the note covers the line or overrides the lore the flag cites. Each
   drop is counted on the card, a pass with no verdict drops nothing and says
   so, and the passes' cost shows in the usage line (decision 23).
+- **Draft requests without write tools.** A first draft request from a script
+  note that names no note and asks for no change goes without the write
+  tools, as a revision after a draft does, so a draft with the canon note
+  present no longer comes with proposed note edits (decision 24).
 
 ## Next
 
-1. **Recognise draft requests**: withhold the write tools on a send that asks
-   for a scene draft and names no note, as a revision after a draft already
-   does (`followsDraft`), since a small model with a canon note present
-   proposes note edits beside or instead of the draft (decision 22). Needs
-   code that recognises a draft request, and tests over the phrasings the
-   owner uses.
-2. **Writing assistant, build 3: brainstorm cards**: 3 to 5 short pitch
+1. **Writing assistant, build 3: brainstorm cards**: 3 to 5 short pitch
    cards for a beat before drafting, each with a "draft this" button, and a
    way to combine pitches ("combine 2 and 4"). Punch-up and reader notes come
    after these.
-3. **Review outcome to the model**: tell the model on the next turn which of
+2. **Review outcome to the model**: tell the model on the next turn which of
    its proposals were approved, rejected or undone, so it does not assume a
    change it proposed was made. Today it learns only that the user must
    approve.
-4. **Propose wikilinks**: suggest links between related notes, each with its
+3. **Propose wikilinks**: suggest links between related notes, each with its
    reason, as reviewed edits.
-5. **Canvas**: read `.canvas` JSON, propose new boards and node/edge edits as
+4. **Canvas**: read `.canvas` JSON, propose new boards and node/edge edits as
    reviewed file operations with schema validation.
-6. **Bases**: read and propose `.base` files once the format is stable.
+5. **Bases**: read and propose `.base` files once the format is stable.
 7. **Semantic retrieval**: optional local embeddings (Ollama embed models)
    fused with the keyword index, only if a measurement on a real vault shows
    they help; never required.

@@ -707,6 +707,7 @@ all 4 used it, but every run with the canon note also called write tools (15
 calls over the 5), against 1 of 3 control runs with no canon note. Those calls
 are proposals awaiting review, so nothing is written, but the fifth run gave no
 draft at all. Both limits are accepted for now; a second pass is separate work.
+Decision 24 later took the write tools away from draft requests.
 
 What Fix it and Intentional are: proposals, like Insert. The proposal hangs off
 the issue rather than a tool message, so it joins no batch and is not replayed
@@ -810,3 +811,39 @@ block, so a reply that restates the format or gives no block changes nothing.
 Two earlier measurements were discarded for lab faults: one where the lab
 could not resolve a flag's cite of the canon note, and one where it could not
 hand the canon note to the verification pass; Obsidian's vault does both.
+
+## 24. A first draft request goes without the write tools, recognised by its words
+
+Decision 22 left drafts with the canon note present calling write tools: with
+a sequel canon note, qwen3:8b proposed note edits beside the draft in every
+run, and once instead of it. A revision after a draft already went without the
+write tools (`followsDraft`, decision 21); nothing recognised the first ask.
+
+How a draft request is recognised: a heuristic over the send's words, a model
+classifying each send first, or withholding the tools whenever a canon note
+and a script note are both present. A classifying request costs 20 to 60
+seconds a send on a laptop model, and the blunt rule would take the tools from
+"edit Kael's note" sent from a script page. `asksForDraft` counts a send as a
+draft request when a script note is open or attached (`draftingForSend`), it
+asks for scene text ("draft ..." as an ask, "a rough draft", or write,
+compose or sketch with scene, dialogue, beat, exchange, lines and the like),
+it names no note in the sense `followsDraft` uses (a [[link]], a `.md` path,
+the word note or the open note's title), and it asks for no change ("add",
+"insert", "put", "update", "create", "rewrite", "revise", "fix" and the
+like). Misses keep today's tools, so the word lists lean toward missing: a
+request that also wants a note changed says so in words the lists catch and
+keeps its tools. A false positive costs that one send its write tools, while
+the draft still arrives and Insert puts it in the note through the review.
+"How should I write this scene?" counts as a draft request; it needs no write
+tools either.
+
+Measured on qwen3:8b with `DragonglassCore.send` itself outside Obsidian,
+five runs each, on the Frosthaven scene whose lines say Ashfall, asking for a
+three-line scene where Kael names his birthplace. With the canon note, main
+offered all five write tools and every run called them (8 edit proposals over
+5 runs); the branch offered none and no run called one. Main gave 5 drafts, all
+with Kael born in Frosthaven; the branch gave 4, all Frosthaven, and one run
+read two notes and ended with an empty reply. Without the canon note neither
+called write tools, and the drafts all said Ashfall (4 of 5 before, one being
+a malformed reply, and 5 of 5 after). Median time was about the same (55 and
+52 seconds with canon).
