@@ -346,8 +346,9 @@ approve it.
 
 Right after a draft, a message that names no note is taken as being about the
 draft, and the model cannot propose note edits on that turn. The same goes for
-a request for a new scene ("Draft ...", or "write" with scene, dialogue, beat
-and the like) sent with a script note open or attached. To change a note on
+a request for a new scene ("Draft ...", or "write", "compose" or "sketch" with
+scene, dialogue, beat and the like) sent with a note from the script folder
+open or attached. To change a note on
 such a turn, name it with a `[[link]]`, a `.md` path, the word "note" or the
 open note's title, or say what to change ("add", "insert", "update", "rewrite").
 

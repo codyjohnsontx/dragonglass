@@ -371,24 +371,25 @@ function namesNote(text: string, openNote: string | null): boolean {
 
 /** "Draft ..." as an ask, or a draft as the thing asked for ("a rough draft of"). */
 const DRAFT_ASK = /(?:^|[.!?;:]\s+|\b(?:please|can you|could you|would you|will you|let's|lets|you to|help me|and|then|now)\s+)draft\b|\b(?:a|another|new|first|rough|quick|short) draft\b/;
-const WRITE_VERB = /\b(?:write|compose|sketch|script)\b/;
+const WRITE_VERB = /\b(?:write|compose|sketch)\b/;
 const SCENE_WORD = /\b(?:scenes?|dialogue|beats?|exchanges?|monologues?|lines?|conversations?|moments?|confrontations?|cold open)\b/;
-/** Words that ask for a change to the vault or to text already there, which keep the write tools. */
-const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|creat(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|add(?:s|ed|ing|itions?)?|append(?:s|ed|ing)?|insert(?:s|ed|ing)?|put(?:s|ting)?|mov(?:e|es|ed|ing)|renam(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|remov(?:e|es|ed|ing)|replac(?:e|es|ed|ing)|fix(?:es|ed|ing)?|rewrit(?:e|es|ing|ten)|rewrote|revis(?:e|es|ed|ing|ions?)|chang(?:e|es|ed|ing))\b/;
+/** Words that ask for a change to the vault or to text already there, which keep the write tools; verbs a scene narrates ("Mira saves Kael") only in their base form. */
+const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|additions?|append(?:s|ed)?|insert(?:s|ed)?|rewrit(?:e|es|ten)|revis(?:e|es|ed|ions?)|create|save|add|put|move|rename|delete|remove|replace|fix|change)\b/;
 
 /**
  * A first draft request: a send that asks for scene text ("draft ...", or
- * "write" with a scene, dialogue, beat or the like), names no note nor notes
- * and asks for no change, with a script note open or attached
- * (`drafting.scriptNote`).
+ * write, compose or sketch with a scene, dialogue, beat or the like), names no
+ * note nor notes and asks for no change, with the open or attached note
+ * (`drafting.scriptNote`) inside the script folder; a lore note open outside
+ * it keeps the write tools, attached or not.
  * `core` holds back the write tools for it, as for a revision
  * (`followsDraft`): with a sequel canon note present, small models proposed
  * note edits beside or instead of the draft (decision 24). A heuristic on
  * purpose: a miss keeps today's tools, and a request that also wants a note
  * changed names the note or the change and keeps them.
  */
-export function asksForDraft(text: string, drafting: DraftingOptions): boolean {
-	if (!drafting.scriptNote || namesNote(text, drafting.scriptNote)) return false;
+export function asksForDraft(text: string, drafting: DraftingOptions, scriptFolder: string): boolean {
+	if (!drafting.scriptNote || !isScriptNote(drafting.scriptNote, scriptFolder) || namesNote(text, drafting.scriptNote)) return false;
 	const lower = text.toLowerCase();
 	if (/\bnotes\b/.test(lower) || VAULT_CHANGE.test(lower)) return false;
 	return DRAFT_ASK.test(lower.trim()) || (WRITE_VERB.test(lower) && SCENE_WORD.test(lower));

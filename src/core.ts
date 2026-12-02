@@ -213,7 +213,7 @@ export class DragonglassCore {
 			tools: this.createTools(
 				contextWindow,
 				!lore && webReady && opts.approveWebSearch ? { approve: opts.approveWebSearch, firstNumber: nextWebNumber(pastSources) } : null,
-				lore !== undefined || followsDraft(conv.messages, opts.activePath) || asksForDraft(opts.text, drafting),
+				lore !== undefined || followsDraft(conv.messages, opts.activePath) || asksForDraft(opts.text, drafting, this.scriptFolder()),
 			),
 			toolsEnabled: this.settings.toolsEnabled,
 			conversationId: conv.id,

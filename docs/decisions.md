@@ -824,15 +824,19 @@ classifying each send first, or withholding the tools whenever a canon note
 and a script note are both present. A classifying request costs 20 to 60
 seconds a send on a laptop model, and the blunt rule would take the tools from
 "edit Kael's note" sent from a script page. `asksForDraft` counts a send as a
-draft request when a script note is open or attached (`draftingForSend`), it
-asks for scene text ("draft ..." as an ask, "a rough draft", or write,
-compose or sketch with scene, dialogue, beat, exchange, lines and the like),
-it names no note in the sense `followsDraft` uses (a [[link]], a `.md` path,
-the word note or the open note's title) nor says notes, and it asks for no
-change ("add", "insert", "put", "update", "create", "rewrite", "revise",
-"fix" and the like, in any form: "changes", "edits", "additions", "edited"). Misses keep today's tools, so the word lists lean toward missing: a
-request that also wants a note changed says so in words the lists catch and
-keeps its tools. A false positive costs that one send its write tools, while
+draft request when the open or attached note (`draftingForSend`) is inside
+the script folder, so a lore note open outside it keeps its tools, attached or
+not; it asks for scene text ("draft ..." as an ask, "a rough draft", or
+write, compose or sketch with scene, dialogue, beat, exchange, lines and the
+like); it names no note in the sense `followsDraft` uses (a [[link]], a `.md`
+path, the word note or the open note's title) nor says notes; and it asks for
+no change ("add", "insert", "put", "update", "create", "rewrite", "revise",
+"fix" and the like). Words that rarely narrate count in any form ("edits",
+"updated", "additions", "revised"); verbs a scene narrates ("save", "change",
+"move", "remove") count only in their base form, so "Draft the scene where
+Mira saves Kael" is still a draft request. Misses keep today's tools, so the
+word lists lean toward missing: a request that also wants a note changed says
+so in words the lists catch and keeps its tools. A false positive costs that one send its write tools, while
 the draft still arrives and Insert puts it in the note through the review.
 "How should I write this scene?" counts as a draft request; it needs no write
 tools either.

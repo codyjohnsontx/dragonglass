@@ -250,7 +250,7 @@ describe('drafting rules in the system prompt', () => {
 
 	it('recognises a first draft request from a script note, and leaves note asks, revisions and chat alone', () => {
 		const script = draftingFor('Script/Scene 14.md', 'INT. COUNCIL HALL - DAY\n\nKAEL\nAshfall.\n');
-		const asks = (text: string) => asksForDraft(text, script);
+		const asks = (text: string) => asksForDraft(text, script, 'Script');
 		// Draft asks, in the phrasings measured and the ones the drafting rules invite.
 		for (const text of [
 			'Draft a very short scene, three lines at most, where Kael tells Mira the name of the place where he was born.',
@@ -265,6 +265,9 @@ describe('drafting rules in the system prompt', () => {
 			'Sketch the exchange between Kael and the elders.',
 			'Compose a short monologue for Kael about Frosthaven.',
 			'Kael finally tells Mira about the mine. Draft it.',
+			'Draft the scene where Mira saves Kael.',
+			'Write the moment everything changes.',
+			'Draft the scene where Kael moves into the barracks.',
 		])
 			expect(asks(text), text).toBe(true);
 		// Revisions of text already in the note, and asks that name a note or a change to one, keep the write tools.
@@ -281,7 +284,6 @@ describe('drafting rules in the system prompt', () => {
 			'Write a scene note for the gate.',
 			'Update the Kael note with his birthplace.',
 			'Create a note about Frosthaven.',
-			'Draft the gate scene and propose any lore changes it needs.',
 			'Draft a scene, then make notes for the two new places.',
 			'Write the scene where Kael is exiled; it needs edits to his backstory.',
 			'Draft a scene that fixes the timeline, with updates to the lore.',
@@ -289,12 +291,19 @@ describe('drafting rules in the system prompt', () => {
 			'Write a scene once the Ashfall page is edited.',
 		])
 			expect(asks(text), text).toBe(false);
+		// Edits to the script that ask for no draft.
+		for (const text of ['Tighten the dialogue in the script.', "Cut Kael's last two lines from the script."])
+			expect(asks(text), text).toBe(false);
 		// Ordinary chat.
 		for (const text of ['Who is Kael?', 'Where was Kael born?', 'What happens in this scene?', 'Find the scene where Kael kneels.', 'Write a summary of the lore about Ashfall.', 'Is the draft folder empty?'])
 			expect(asks(text), text).toBe(false);
-		// Only from a script note: open in the script folder or attached.
-		expect(asksForDraft('Draft the gate scene.', draftingFor(null, null))).toBe(false);
-		expect(asksForDraft('Draft the gate scene.', { ...draftingFor(null, null), withheld: true })).toBe(false);
+		// Only from a note in the script folder: a lore note attached outside it keeps the write tools.
+		const lore = draftingFor('Characters/Kael.md', 'Kael grew up in Ashfall.\n');
+		for (const text of ["Write a few lines about Kael's childhood in Frosthaven.", "Write down the key moments of Kael's backstory.", 'Draft the gate scene.'])
+			expect(asksForDraft(text, lore, 'Script'), text).toBe(false);
+		expect(asksForDraft('Draft the gate scene.', script, '')).toBe(false);
+		expect(asksForDraft('Draft the gate scene.', draftingFor(null, null), 'Script')).toBe(false);
+		expect(asksForDraft('Draft the gate scene.', { ...draftingFor(null, null), withheld: true }, 'Script')).toBe(false);
 	});
 
 	it('names the format to match and shows a sample of the open note as data', () => {
