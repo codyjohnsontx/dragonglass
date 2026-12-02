@@ -298,9 +298,11 @@ describe('drafting rules in the system prompt', () => {
 		for (const text of ['Who is Kael?', 'Where was Kael born?', 'What happens in this scene?', 'Find the scene where Kael kneels.', 'Write a summary of the lore about Ashfall.', 'Is the draft folder empty?'])
 			expect(asks(text), text).toBe(false);
 		// Only from a note in the script folder: a lore note attached outside it keeps the write tools.
-		const lore = draftingFor('Characters/Kael.md', 'Kael grew up in Ashfall.\n');
-		for (const text of ["Write a few lines about Kael's childhood in Frosthaven.", "Write down the key moments of Kael's backstory.", 'Draft the gate scene.'])
+		const lore = draftingFor('Lore/Backstories.md', 'Kael grew up in Ashfall.\n');
+		for (const text of ["Write a few lines about Kael's childhood in Frosthaven.", "Write down the key moments of Kael's backstory.", 'Draft the gate scene.']) {
+			expect(asks(text), text).toBe(true);
 			expect(asksForDraft(text, lore, 'Script'), text).toBe(false);
+		}
 		expect(asksForDraft('Draft the gate scene.', script, '')).toBe(false);
 		expect(asksForDraft('Draft the gate scene.', draftingFor(null, null), 'Script')).toBe(false);
 		expect(asksForDraft('Draft the gate scene.', { ...draftingFor(null, null), withheld: true }, 'Script')).toBe(false);

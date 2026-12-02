@@ -348,9 +348,11 @@ Right after a draft, a message that names no note is taken as being about the
 draft, and the model cannot propose note edits on that turn. The same goes for
 a request for a new scene ("Draft ...", or "write", "compose" or "sketch" with
 scene, dialogue, beat and the like) sent with a note from the script folder
-open or attached. To change a note on
-such a turn, name it with a `[[link]]`, a `.md` path, the word "note" or the
-open note's title, or say what to change ("add", "insert", "update", "rewrite").
+open or attached. To change a note on either turn, name it with a
+`[[link]]`, a `.md` path, the word "note" or the open note's title; a request
+for a new scene also keeps the note edits when it says what to change ("add",
+"insert", "update", "rewrite"), but right after a draft only naming the note
+does.
 
 An optional **Script folder** setting (Settings → Dragonglass AI → Writing)
 names the folder that holds your screenplay. Notes in it are the script, not

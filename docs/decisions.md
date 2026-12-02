@@ -831,13 +831,17 @@ write, compose or sketch with scene, dialogue, beat, exchange, lines and the
 like); it names no note in the sense `followsDraft` uses (a [[link]], a `.md`
 path, the word note or the open note's title) nor says notes; and it asks for
 no change ("add", "insert", "put", "update", "create", "rewrite", "revise",
-"fix" and the like). Words that rarely narrate count in any form ("edits",
-"updated", "additions", "revised"); verbs a scene narrates ("save", "change",
-"move", "remove") count only in their base form, so "Draft the scene where
-Mira saves Kael" is still a draft request. Misses keep today's tools, so the
-word lists lean toward missing: a request that also wants a note changed says
-so in words the lists catch and keeps its tools. A false positive costs that one send its write tools, while
-the draft still arrives and Insert puts it in the note through the review.
+"fix" and the like). The change words count in their base form; only edit,
+update, append, insert, rewrite and revise (and "additions") also count
+inflected ("edits", "updated", "revised"), while verbs a scene narrates
+("save", "change", "move", "remove") count only as written, so "Draft the
+scene where Mira saves Kael" is still a draft request. Misses keep today's
+tools, so the word lists lean toward missing. The cost is on the other side:
+"Draft the gate scene and propose any lore changes it needs" says "changes",
+not "change", so it counts as a draft request and loses the write tools; naming
+the note keeps them. A false positive costs that one send its write tools,
+while the draft still arrives and Insert puts it in the note through the
+review.
 "How should I write this scene?" counts as a draft request; it needs no write
 tools either.
 
