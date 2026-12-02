@@ -1,6 +1,7 @@
 import type { ContextItem } from './context';
 import { attr, defuse } from './delimiters';
 import type { StoredMessage } from '../persistence/conversation';
+import type { LinkResolver } from './sources';
 import { baseName, normalizeVaultPath } from '../vault/paths';
 import { ChangeProposal, ProposalEngine, ProposalError } from '../vault/proposals';
 import type { InsertTarget, VaultPort } from '../vault/port';
@@ -136,6 +137,25 @@ export function insertDraftText(before: string, from: number, to: number, draft:
 	return `${head}${open}${text}${close}${tail}`;
 }
 
+/** A one-line `[[target]]`, `[[target#heading]]` or `[[target|alias]]` that is not an embed. */
+const DRAFT_LINK = /(?<!!)\[\[([^\]\n|#]+)(?:#[^\]\n|]*)?(?:\|([^\]\n]*))?\]\]/g;
+
+/**
+ * The draft with each [[link]] to a vault note turned into the text it reads
+ * with: the alias, else the note's name without folder or heading. The rules
+ * ask for no links in a draft, but models sometimes link the names in a line
+ * anyway, and a script has no use for them. `[[...]]` is also how Fountain
+ * writes a note, so anything that names no vault note stays as written: a
+ * note such as [[Kael should sound tired here]], or a link to a missing note,
+ * which cannot be told from one.
+ */
+export function unlinkDraft(draft: string, resolve: LinkResolver): string {
+	return draft.replace(DRAFT_LINK, (link, target: string, alias: string | undefined) => {
+		if (resolve(target.trim()) === null) return link;
+		return alias?.trim() || baseName(target.trim());
+	});
+}
+
 /** True when `path` lies inside the script folder (vault-relative, any depth); false with no folder set. */
 export function isScriptNote(path: string, scriptFolder: string): boolean {
 	const folder = normalizeVaultPath(scriptFolder);
@@ -145,7 +165,7 @@ export function isScriptNote(path: string, scriptFolder: string): boolean {
 /**
  * Insert a draft version into the note the user has open, as a proposal for
  * the review: the editor's text with the draft over the selection or at the
- * cursor. The engine re-reads the note and refuses when it differs from the
+ * cursor, its links to vault notes turned into text (`unlinkDraft`). The engine re-reads the note and refuses when it differs from the
  * editor (an unsaved edit) so the proposal is built against what the user
  * sees, and the usual freshness check guards the apply. The summary names
  * the note, and says so when it is outside the script folder.
@@ -156,8 +176,9 @@ export async function proposeDraftInsert(
 	target: InsertTarget,
 	draft: string,
 	scriptFolder: string,
+	resolve: LinkResolver,
 ): Promise<ChangeProposal> {
-	const after = insertDraftText(target.content, target.from, target.to, draft);
+	const after = insertDraftText(target.content, target.from, target.to, unlinkDraft(draft, resolve));
 	const selected = target.from !== target.to;
 	const name = baseName(target.path);
 	const outside = normalizeVaultPath(scriptFolder) !== '' && !isScriptNote(target.path, scriptFolder) ? `, which is outside the script folder ${normalizeVaultPath(scriptFolder)}/` : '';

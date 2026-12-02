@@ -406,13 +406,14 @@ export class DragonglassCore {
 	 * draft over the editor's selection or at its cursor, reviewed under the
 	 * draft like any edit. An earlier insert of the same thread still awaiting
 	 * review is superseded (rejected), so one review is open per draft.
+	 * `resolve` finds the note a [[link]] in the draft names, as Obsidian would.
 	 */
-	async insertDraft(conv: Conversation, messageId: string): Promise<ChangeProposal> {
+	async insertDraft(conv: Conversation, messageId: string, resolve: (link: string) => string | null): Promise<ChangeProposal> {
 		const message = conv.messages.find((m) => m.id === messageId);
 		if (!message?.draft) throw new ProposalError('There is no draft to insert.');
 		const target = await this.vault.getInsertTarget();
 		if (!target) throw new ProposalError('Open the note to insert into, place the cursor or select the text to replace, then try again.');
-		const proposal = await proposeDraftInsert(this.proposals, conv.id, target, message.draft.text, this.scriptFolder());
+		const proposal = await proposeDraftInsert(this.proposals, conv.id, target, message.draft.text, this.scriptFolder(), resolve);
 		for (const m of conv.messages) {
 			if (m.draft?.thread !== message.draft.thread) continue;
 			for (const id of m.draft.inserts ?? []) {

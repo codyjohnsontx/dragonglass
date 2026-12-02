@@ -16,6 +16,7 @@ import {
 	revisionReminder,
 	SAMPLE_CHARS,
 	threadForDraft,
+	unlinkDraft,
 } from '../src/agent/drafting';
 import { runAgent, RunEvent } from '../src/agent/runtime';
 import { ToolRegistry } from '../src/agent/tools';
@@ -31,6 +32,8 @@ import { MemoryVaultPort } from './memory-vault';
 import { startFakeServer } from './fake-server/server.mjs';
 
 const SCENE = 'INT. WATCHTOWER - NIGHT\n\nKAEL waits.\n\nMIRA\nYou came.';
+/** A link resolver for a vault where no link resolves. */
+const noNotes = (): string | null => null;
 
 let seq = 0;
 function msg(role: StoredMessage['role'], content: string, extra: Partial<StoredMessage> = {}): StoredMessage {
@@ -433,7 +436,7 @@ describe('insert proposal', () => {
 		const vault = new MemoryVaultPort({ 'Script/Scene 12.md': 'INT. BARRACKS - DAWN\n\nKAEL\nAgain.\n' });
 		const e = engine(vault);
 		const target = { path: 'Script/Scene 12.md', content: 'INT. BARRACKS - DAWN\n\nKAEL\nAgain.\n', from: 34, to: 34 };
-		const p = await proposeDraftInsert(e, 'c1', target, 'MIRA\nNo.', 'Script');
+		const p = await proposeDraftInsert(e, 'c1', target, 'MIRA\nNo.', 'Script', noNotes);
 		expect(p).toMatchObject({ kind: 'edit', path: 'Script/Scene 12.md', status: 'pending', summary: 'Insert the draft at the cursor in Scene 12.' });
 		expect(p.after).toBe('INT. BARRACKS - DAWN\n\nKAEL\nAgain.\n\nMIRA\nNo.\n');
 		expect(e.stats(p)).toEqual({ added: 3, removed: 0 });
@@ -444,10 +447,10 @@ describe('insert proposal', () => {
 
 	it('replaces a selection, and says so when the note is outside the script folder', async () => {
 		const vault = new MemoryVaultPort({ 'Notes/Ideas.md': 'One.\n\nOLD LINE\n\nTwo.\n' });
-		const p = await proposeDraftInsert(engine(vault), 'c1', { path: 'Notes/Ideas.md', content: 'One.\n\nOLD LINE\n\nTwo.\n', from: 6, to: 14 }, 'NEW LINE', 'Script');
+		const p = await proposeDraftInsert(engine(vault), 'c1', { path: 'Notes/Ideas.md', content: 'One.\n\nOLD LINE\n\nTwo.\n', from: 6, to: 14 }, 'NEW LINE', 'Script', noNotes);
 		expect(p.summary).toBe('Replace the selected text in Ideas with the draft, which is outside the script folder Script/.');
 		expect(p.after).toBe('One.\n\nNEW LINE\n\nTwo.\n');
-		const noFolder = await proposeDraftInsert(engine(vault), 'c1', { path: 'Notes/Ideas.md', content: 'One.\n\nOLD LINE\n\nTwo.\n', from: 6, to: 14 }, 'NEW LINE', '');
+		const noFolder = await proposeDraftInsert(engine(vault), 'c1', { path: 'Notes/Ideas.md', content: 'One.\n\nOLD LINE\n\nTwo.\n', from: 6, to: 14 }, 'NEW LINE', '', noNotes);
 		expect(noFolder.summary).toBe('Replace the selected text in Ideas with the draft.');
 	});
 
@@ -455,7 +458,7 @@ describe('insert proposal', () => {
 		const vault = new MemoryVaultPort({ 'Script/Scene 12.md': 'KAEL\nAgain.\n' });
 		const e = engine(vault);
 		const draft = 'MIRA (singing)\n[Insert song lyrics]\n\n[TODO: better line]';
-		const p = await proposeDraftInsert(e, 'c1', { path: 'Script/Scene 12.md', content: 'KAEL\nAgain.\n', from: 12, to: 12 }, draft, 'Script');
+		const p = await proposeDraftInsert(e, 'c1', { path: 'Script/Scene 12.md', content: 'KAEL\nAgain.\n', from: 12, to: 12 }, draft, 'Script', noNotes);
 		expect(p).toMatchObject({ kind: 'edit', status: 'pending' });
 		expect(p.after).toBe(`KAEL\nAgain.\n\n${draft}\n`);
 		await e.apply(p);
@@ -466,15 +469,45 @@ describe('insert proposal', () => {
 	it('refuses while the editor has unsaved edits, and when the selection already is the draft', async () => {
 		const vault = new MemoryVaultPort({ 'A.md': 'saved\n' });
 		const e = engine(vault);
-		await expect(proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'typed but not saved\n', from: 0, to: 0 }, 'X', '')).rejects.toThrow(/not saved yet/);
-		await expect(proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'saved\n', from: 0, to: 5 }, 'saved', '')).rejects.toThrow(/already there/);
-		await expect(proposeDraftInsert(e, 'c1', { path: 'Missing.md', content: '', from: 0, to: 0 }, 'X', '')).rejects.toThrow(/No note found/);
+		await expect(proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'typed but not saved\n', from: 0, to: 0 }, 'X', '', noNotes)).rejects.toThrow(/not saved yet/);
+		await expect(proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'saved\n', from: 0, to: 5 }, 'saved', '', noNotes)).rejects.toThrow(/already there/);
+		await expect(proposeDraftInsert(e, 'c1', { path: 'Missing.md', content: '', from: 0, to: 0 }, 'X', '', noNotes)).rejects.toThrow(/No note found/);
+	});
+
+	describe('[[links]] the model left in the draft', () => {
+		const notes = ['Characters/Kael.md', 'Characters/Mira.md', 'Places/Ashfall.md'];
+		/** Resolves a link by path or by basename, as Obsidian does from the vault root. */
+		const resolve = (link: string): string | null => {
+			const wanted = `${link.toLowerCase().replace(/\.md$/, '')}.md`;
+			return notes.find((p) => p.toLowerCase() === wanted || p.toLowerCase().endsWith(`/${wanted}`)) ?? null;
+		};
+
+		it('turns a link to a vault note into its text, and leaves Fountain notes and other brackets as written', () => {
+			expect(unlinkDraft('MIRA\nYou came back to [[Ashfall]], [[Kael]].', resolve)).toBe('MIRA\nYou came back to Ashfall, Kael.');
+			// The alias is the text the line reads with; without one, the note's name, without its folder or heading.
+			expect(unlinkDraft('KAEL\nThe Council sent [[Characters/Mira|you]].', resolve)).toBe('KAEL\nThe Council sent you.');
+			expect(unlinkDraft('Ask [[Characters/Mira#History]] and [[kael.md]].', resolve)).toBe('Ask Mira and kael.');
+			// A Fountain note names no vault note: it stays, on its own line, inline, or across lines.
+			const fountainNotes = '[[Kael should sound tired here]]\n\nKAEL\nAgain. [[beat]]\n\n[[A note that\nruns on]]';
+			expect(unlinkDraft(fountainNotes, resolve)).toBe(fountainNotes);
+			// A link to a note that does not exist cannot be told from a Fountain note, so it stays too.
+			expect(unlinkDraft('Ask the [[Ghost note]].', resolve)).toBe('Ask the [[Ghost note]].');
+			// An embed and a lone bracket are not links in the line.
+			expect(unlinkDraft('![[Kael]] [Insert song] [[]]', resolve)).toBe('![[Kael]] [Insert song] [[]]');
+		});
+
+		it('inserts the draft with its links turned into text and its Fountain notes kept', async () => {
+			const vault = new MemoryVaultPort({ 'Script/Scene 12.md': 'KAEL\nAgain.\n' });
+			const draft = '[[Kael should sound tired here]]\n\nMIRA\nYou came back to [[Ashfall]], [[Kael|captain]].';
+			const p = await proposeDraftInsert(engine(vault), 'c1', { path: 'Script/Scene 12.md', content: 'KAEL\nAgain.\n', from: 12, to: 12 }, draft, 'Script', resolve);
+			expect(p.after).toBe('KAEL\nAgain.\n\n[[Kael should sound tired here]]\n\nMIRA\nYou came back to Ashfall, captain.\n');
+		});
 	});
 
 	it('stays guarded by the freshness check like any edit', async () => {
 		const vault = new MemoryVaultPort({ 'A.md': 'One.\n' });
 		const e = engine(vault);
-		const p = await proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'One.\n', from: 5, to: 5 }, 'Two.', '');
+		const p = await proposeDraftInsert(e, 'c1', { path: 'A.md', content: 'One.\n', from: 5, to: 5 }, 'Two.', '', noNotes);
 		vault.files.set('A.md', 'One.\nEdited by hand.\n');
 		await expect(e.apply(p)).rejects.toThrow(/changed after this proposal/);
 		expect(p.status).toBe('stale');
@@ -495,7 +528,7 @@ describe('the insert under review', () => {
 		const conv: Record<string, ChangeProposal> = {};
 		const insert = async (inserts: string[], text: string) => {
 			const content = (await vault.readNote(note))!;
-			const p = await proposeDraftInsert(proposals, 'c1', { path: note, content, from: content.length, to: content.length }, text, '');
+			const p = await proposeDraftInsert(proposals, 'c1', { path: note, content, from: content.length, to: content.length }, text, '', noNotes);
 			for (const earlier of Object.values(conv)) if (earlier.status === 'pending' || earlier.status === 'stale') proposals.reject(earlier);
 			conv[p.id] = p;
 			inserts.push(p.id);

@@ -471,7 +471,7 @@ export class ChatView extends ItemView {
 	private async insertDraft(conv: Conversation, messageId: string): Promise<void> {
 		let inserted = false;
 		try {
-			await this.core.insertDraft(conv, messageId);
+			await this.core.insertDraft(conv, messageId, (link) => this.app.metadataCache.getFirstLinkpathDest(link, '')?.path ?? null);
 			inserted = true;
 		} catch (e) {
 			new Notice(e instanceof Error ? e.message : String(e), 8000);
