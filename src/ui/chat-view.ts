@@ -18,6 +18,7 @@ import { isSendKey, sendShortcutLabel } from './composer-keys';
 import { renderWebSearchApproval } from './web-approval';
 import { labelInsertButtons, renderDraftCard, renderDraftRef } from './draft-card';
 import { renderLoreCard } from './lore-card';
+import { chosenSelection, selectionAlreadySent, SentSelection, sentSelectionAfter } from './sent-selection';
 import type { WebSearchDecision, WebSearchRequest } from '../tools/web-tools';
 
 export const VIEW_TYPE_CHAT = 'dragonglass-chat';
@@ -38,7 +39,7 @@ export class ChatView extends ItemView {
 	 * the message it was made for, so the same text is not attached again
 	 * unless the user asks; a new selection is included as the setting says.
 	 */
-	private sentSelection: { path: string | null; text: string } | null = null;
+	private sentSelection: SentSelection | null = null;
 	private readonly modelMenu = new ModelMenu();
 	/** Bumped per connection check so a check for a provider switched away from cannot set the light. */
 	private statusSeq = 0;
@@ -729,7 +730,7 @@ export class ChatView extends ItemView {
 			this.renderContextBar();
 		});
 		if (active.selection) {
-			const sent = this.selectionAlreadySent(active);
+			const sent = selectionAlreadySent(this.sentSelection, active);
 			const from = active.path ? ` from ${baseName(active.path)}` : '';
 			const selToggle = bar.createEl('button', {
 				cls: `dg-chip dg-chip-toggle${this.selectionIncluded(active) ? ' is-active' : ''}`,
@@ -774,12 +775,8 @@ export class ChatView extends ItemView {
 		this.loreBtn.setAttribute('aria-label', active.path ? `Check ${active.selection ? 'the selection in ' : ''}${active.path} against the vault's lore` : 'Open a script note to check its lore');
 	}
 
-	private selectionAlreadySent(active: ActiveContext): boolean {
-		return this.sentSelection !== null && this.sentSelection.text === active.selection && this.sentSelection.path === active.path;
-	}
-
 	private selectionIncluded(active: ActiveContext): boolean {
-		return this.includeSelection && active.selection !== null && !this.selectionAlreadySent(active);
+		return this.includeSelection && active.selection !== null && !selectionAlreadySent(this.sentSelection, active);
 	}
 
 	/** What the composer has chosen to send, as of now: take it at the click, before any await. */
@@ -817,17 +814,24 @@ export class ChatView extends ItemView {
 		this.inputEl.value = '';
 		const choice = this.contextChoice();
 		this.attachments = [];
-		if (choice.includeSelection && choice.active.selection) this.sentSelection = { path: choice.active.path, text: choice.active.selection };
+		// Shown as sent from the click; settled once the send has run.
+		const prior = this.sentSelection;
+		this.sentSelection = chosenSelection(choice) ?? prior;
 		await this.runTurn(conv, async (signal, onEvent) => {
-			const context = await readContext(this.core.vault, choice);
-			await this.core.send(conv, {
-				text,
-				context,
-				activePath: choice.active.path,
-				signal,
-				onEvent,
-				approveWebSearch: (req, approvalSignal) => this.askWebSearch(conv, req, approvalSignal),
-			});
+			const before = conv.messages.length;
+			try {
+				const context = await readContext(this.core.vault, choice);
+				await this.core.send(conv, {
+					text,
+					context,
+					activePath: choice.active.path,
+					signal,
+					onEvent,
+					approveWebSearch: (req, approvalSignal) => this.askWebSearch(conv, req, approvalSignal),
+				});
+			} finally {
+				this.sentSelection = sentSelectionAfter(prior, choice, conv.messages.slice(before));
+			}
 		});
 	}
 
