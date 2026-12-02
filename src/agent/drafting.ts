@@ -379,7 +379,7 @@ const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|additions?|app
 /**
  * A first draft request: a send that asks for scene text ("draft ...", or
  * write, compose or sketch with a scene, dialogue, beat or the like), names no
- * note nor notes and asks for no change, with the open or attached note
+ * note nor notes and asks for no change, with the note open at the send
  * (`drafting.scriptNote`) inside the script folder; a lore note open outside
  * it keeps the write tools, attached or not.
  * `core` holds back the write tools for it, as for a revision

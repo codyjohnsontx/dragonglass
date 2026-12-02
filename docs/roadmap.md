@@ -91,10 +91,12 @@ without redesigning the provider or tool architecture.
   when the note covers the line or overrides the lore the flag cites. Each
   drop is counted on the card, a pass with no verdict drops nothing and says
   so, and the passes' cost shows in the usage line (decision 23).
-- **Draft requests without write tools.** A first draft request from a note
-  in the script folder that names no note and asks for no change goes without
-  the write tools, as a revision after a draft does, so a draft with the canon note
-  present no longer comes with proposed note edits (decision 24).
+- **Draft requests without write tools.** A first draft request the
+  recogniser catches, sent with a note from the script folder open, that names
+  no note and asks for no change goes without the write tools, as a revision
+  after a draft does, so such a draft with the canon note present no longer
+  comes with proposed note edits; phrasings it misses keep the tools as before
+  (decision 24).
 
 ## Next
 

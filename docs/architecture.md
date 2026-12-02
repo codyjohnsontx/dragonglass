@@ -247,8 +247,9 @@ edit or a new note to put a draft in the script. A send that follows a draft als
 the latest draft in full, right before the user's text (`revisionReminder`,
 built for each send and not stored). A send right after a draft that names
 no note gets no write tools (`followsDraft`), nor does a first draft request
-from a note in the script folder that names no note and asks for no change (`asksForDraft`,
-a heuristic over the words of the send). The block
+sent with a note from the script folder open that names no note and asks for
+no change (`asksForDraft`, a heuristic over the words of the send; phrasings
+it misses keep the tools). The block
 is a code fence, so the citation rules and `extractCitations` already leave
 its inside alone; the citations around it make the sources list under the
 draft; a draft that cites nothing lists the notes the turn's tools showed

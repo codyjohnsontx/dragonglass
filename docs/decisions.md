@@ -824,9 +824,10 @@ classifying each send first, or withholding the tools whenever a canon note
 and a script note are both present. A classifying request costs 20 to 60
 seconds a send on a laptop model, and the blunt rule would take the tools from
 "edit Kael's note" sent from a script page. `asksForDraft` counts a send as a
-draft request when the open or attached note (`draftingForSend`) is inside
+draft request when the note open at the send (`draftingForSend`) is inside
 the script folder, so a lore note open outside it keeps its tools, attached or
-not; it asks for scene text ("draft ..." as an ask, "a rough draft", or
+not, and attaching a script note does not count while a lore note is open; it
+asks for scene text ("draft ..." as an ask, "a rough draft", or
 write, compose or sketch with scene, dialogue, beat, exchange, lines and the
 like); it names no note in the sense `followsDraft` uses (a [[link]], a `.md`
 path, the word note or the open note's title) nor says notes; and it asks for
@@ -835,8 +836,9 @@ no change ("add", "insert", "put", "update", "create", "rewrite", "revise",
 update, append, insert, rewrite and revise (and "additions") also count
 inflected ("edits", "updated", "revised"), while verbs a scene narrates
 ("save", "change", "move", "remove") count only as written, so "Draft the
-scene where Mira saves Kael" is still a draft request. Misses keep today's
-tools, so the word lists lean toward missing. The cost is on the other side:
+scene where Mira saves Kael" is still a draft request. Only the phrasings the
+lists catch go without the tools; misses keep today's tools, so the word lists
+lean toward missing. The cost is on the other side:
 "Draft the gate scene and propose any lore changes it needs" says "changes",
 not "change", so it counts as a draft request and loses the write tools; naming
 the note keeps them. A false positive costs that one send its write tools,
@@ -851,8 +853,7 @@ three-line scene where Kael names his birthplace. With the canon note, before
 this decision the send offered all five write tools and every run called them
 (8 edit proposals over 5 runs); after it the send offered none and no run
 called one. Before, the runs gave 5 drafts, all with Kael born in Frosthaven;
-after, 4, all Frosthaven, and one run read two notes and ended with an empty
-reply. Without the canon note no run called write tools, before or after,
-and the drafts all said Ashfall (4 of 5 before, one being a malformed reply,
-and 5 of 5 after). Median time was about the same (55 and
-52 seconds with canon).
+after, 5, all Frosthaven (1 also mentions Ashfall). Without the canon note no
+run called write tools, before or after, and the drafts all said Ashfall (4 of
+5 before, one being a malformed reply, and 5 of 5 after). Median time with
+canon was 55 seconds before and 62 after.
