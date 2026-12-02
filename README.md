@@ -454,22 +454,23 @@ re-check).
 The lore check's reliability on a laptop with qwen3:8b, measured on the
 shipped code with the passes against the same build without them, on one test
 scene with four planted contradictions and a clean scene, five runs each: the
-passes found 17 of the 20 plants against 13 (per run 2, 3, 3, 4, 4 against 4,
+passes found 16 of the 20 plants against 13 (per run 4, 3, 2, 4, 3 against 4,
 1, 4, 2, 2), with no false flags on that scene either way; the clean scene
-drew 2 false flags in 2 of 5 runs against 3 in 2 of 5, so still read each
+drew 2 false flags in 2 of 5 runs against 3 in 2 of 5, with verification
+dropping 8 of the 10 flags the two checks raised there, so still read each
 claim against its note before acting on it. Verification drops a true flag
-whose cited note does not itself state the contradiction: twice on that scene,
-and three times on a short scene whose line "Frosthaven made me what I am" was
-read as consistent with "grew up in Ashfall", which took that scene from 9 to
-6 of 15 real contradictions. A line recorded through Intentional is reliable:
-it is dropped in code. A canon change in the owner's words: with the sister
-the lore does not have, the agreeing line was flagged in 0 of 5 runs both ways
-and the other plants were found 12 times of 15 against 7; with a changed
-birthplace, an agreeing line reached the card in 0 of 5 runs against 4 of 5,
-and the canon pass dropped none of the flags on lines that contradict the
-canon note. The cost is time: a check is three to four model requests, and
-the median check took 53 to 223 seconds against 16 to 93, with the worst run
-98 minutes when the model thought in circles and gave no list. Use
+whose cited note does not itself state the contradiction: twice on that scene
+(the Varrow plant, whose year is in a note the flag did not cite), and three
+times on a short scene without a canon note, which stayed at 8 of 15 real
+contradictions against 9. A line recorded through Intentional is reliable: it
+is dropped in code. A canon change in the owner's words: with the sister the
+lore does not have, the agreeing line reached the card in 0 of 5 runs both
+ways (once flagged, then dropped by verification) and the other plants were
+found 10 times of 15 against 7; with a changed birthplace, an agreeing line
+reached the card in 0 of 5 runs against 4 of 5, and the canon pass dropped
+none of the six flags on lines that contradict the canon note. The cost is
+time: a check is two to three model requests, and the median check took 59 to
+214 seconds against 16 to 93, with no run over 5 minutes in these 30. Use
 Intentional on a false flag: a line it records is never flagged again.
 Drafting with the canon note is not verified to follow it. Asked for a short
 scene where Kael names his birthplace, with the canon note moving it to

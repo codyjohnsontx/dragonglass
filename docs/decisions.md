@@ -777,29 +777,34 @@ the reply's thinking, so the owner can read why a flag went.
 
 Measured on qwen3:8b with the same lab as decision 22, five runs each, the
 shipped code against the branch base (figures also in the PR that introduced
-the passes and in the README). On the planted scene the passes found 17 of 20
-against 13 (per run 2, 3, 3, 4, 4 against 4, 1, 4, 2, 2), with no false flags
-either way; the hunt added 3 and verification dropped 2 true flags, the
+the passes and in the README). On the planted scene the passes found 16 of 20
+against 13 (per run 4, 3, 2, 4, 3 against 4, 1, 4, 2, 2), with no false flags
+either way; the hunt added 1 and verification dropped 2 true flags, both the
 Varrow plant citing Kael's note, which has no year. The clean scene drew 2
-false flags in 2 of 5 runs against 3 in 2 of 5; verification dropped 6 of the
-8 flags the two checks raised, and the one that survives twice ("He died in
-the mine" against Oren's note) is consistent only through The Collapse note,
-which the flag did not cite. On a short scene with no canon note, verification
-read "Frosthaven made me what I am" as consistent with "grew up in Ashfall"
-three times, which took it from 9 to 6 of 15 real contradictions: the price
-of a reader with only the cited note. With the owner-worded sister canon, the
-agreeing line reached the card in 0 of 5 runs both ways, so it never reached
-the canon pass, and the other plants were found 12 of 15 against 7. With the
-Frosthaven canon, an agreeing line reached the card in 0 of 5 runs against 4
-of 5: verification dropped three such flags, which cited the canon note for a
-claim the line agrees with, and the canon pass dropped two that cited Kael's
-note. With the scene reversed so its lines contradict the canon note, the
-canon pass dropped none of the six flags that reached it, and the lines were
-caught 4 of 10 against 6. Median check time went from 16 to 93 seconds to 53
-to 223 on these scenes, since a check is three to four requests and
-verification reads whole notes; the worst case is the model thinking in
-circles on the canon-versus-lore tension, a first check of 98 minutes that
-gave no list. Two earlier measurements were discarded for lab faults: one
-where the lab could not resolve a flag's cite of the canon note, and one
-where it could not hand the canon note to the verification pass; Obsidian's
-vault does both.
+false flags in 2 of 5 runs against 3 in 2 of 5; verification dropped 8 of the
+10 flags the two checks raised, and the two that survived ("He died in the
+mine" and "My father would have hated this", both against Oren's note) are
+consistent only through The Collapse note, which the flags did not cite. On a
+short scene with no canon note the hunt added 3 and verification dropped 3,
+one of them "You were born in Frosthaven" read as consistent with "grew up in
+Ashfall", for 8 of 15 real contradictions against 9: the price of a reader
+with only the cited note. With the owner-worded sister canon, the agreeing
+line reached the card in 0 of 5 runs both ways (the first check flagged it
+once and verification dropped it against Kael's note), and the other plants
+were found 10 of 15 against 7. With the Frosthaven canon, an agreeing line
+reached the card in 0 of 5 runs against 4 of 5: verification dropped two such
+flags, which cited the canon note for a claim the line agrees with, and the
+canon pass dropped two that cited Kael's note; the real Council contradiction
+was caught 2 of 5 both ways, before citing the canon note's birthplace claim
+and now citing Kael's note, both times found by the hunt. With the scene
+reversed so its lines contradict the canon note, the canon pass dropped none
+of the six flags that reached it, and the lines were caught 6 of 10 both ways.
+Median check time went from 16 to 93 seconds to 59 to 214 on these scenes,
+since a check is two to three requests and verification reads whole notes; no
+run of the 30 took over 5 minutes, though an earlier measurement saw the model
+think in circles on the canon-versus-lore tension for 98 minutes and give no
+list. Pass verdicts are read only from `FLAG n: WORD` rows inside the fenced
+block, so a reply that restates the format or gives no block changes nothing.
+Two earlier measurements were discarded for lab faults: one where the lab
+could not resolve a flag's cite of the canon note, and one where it could not
+hand the canon note to the verification pass; Obsidian's vault does both.
