@@ -448,21 +448,17 @@ function replyFormat(fence: string, keep: string): string {
 
 /**
  * The verdict for each of `count` flags, by position, or undefined where the
- * reply gives none. A row is `FLAG 2: COVERED` as the rules ask, or as a model
- * writes it: `**Flag 2** - covered`, `Flag #2 — SILENT.` A qualified verdict
- * (`not covered`) is none. Rows are read inside the reply's fenced blocks
- * when it has any, so a row quoted in the prose around them (the rules'
- * example, say) is not a verdict, and on any line of a reply with no block,
- * where a row must start its line so a pair quoted mid-sentence does not
- * count; the first row for a flag counts.
+ * reply gives none. Only `FLAG 2: COVERED` rows, in any case, inside the
+ * reply's fenced blocks count: a row anywhere else, such as the rules' example
+ * quoted in the prose, or one in another spelling or with more to say (`not
+ * covered`, `COVERED because…`) is no verdict, so loose prose never drops a
+ * flag. The first row for a flag counts.
  */
 export function parseFlagVerdicts<T extends string>(reply: string, count: number, words: readonly T[]): Array<T | undefined> {
 	const out: Array<T | undefined> = Array.from({ length: count }, () => undefined);
 	const blocks = [...reply.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)].map((m) => m[1]!);
-	const text = blocks.length > 0 ? blocks.join('\n') : reply;
-	// A row starts its line, after list, quote or bold markers: a pair quoted inside a sentence is not a verdict.
-	const row = new RegExp(`^[\\s>*_\\-]*flag\\s*#?\\s*(\\d+)\\**\\s*[:\\-–—=>→]*\\s*[*_\`"'\\s]*(${words.join('|')})\\b`, 'gim');
-	for (const m of text.matchAll(row)) {
+	const row = new RegExp(`^[^\\S\\n]*flag[^\\S\\n]+(\\d+)[^\\S\\n]*:[^\\S\\n]*(${words.join('|')})[^\\S\\n]*$`, 'gim');
+	for (const m of blocks.join('\n').matchAll(row)) {
 		const at = Number(m[1]) - 1;
 		if (at >= 0 && at < count && out[at] === undefined) out[at] = m[2]!.toLowerCase() as T;
 	}

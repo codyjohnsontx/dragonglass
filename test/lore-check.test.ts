@@ -823,15 +823,19 @@ describe('the canon second pass', () => {
 
 	it.each([
 		['a block', '```canon\nFLAG 1: COVERED\nFLAG 2: SILENT\n```', ['covered', 'silent']],
-		['bold labels in any case', '**Flag 1**: covered\n**Flag 2** - Contradicted', ['covered', 'contradicted']],
-		['rows without a block, around prose', 'Here:\nFLAG 1 — COVERED because the canon note moves his birthplace.\nFlag #2: SILENT.', ['covered', 'silent']],
+		['a block in any case, with spaces around its rows', '```canon\n  flag 1: covered \nFlag 2 :Silent\n```', ['covered', 'silent']],
 		['the block alone when there is one, not the example repeated outside it', 'One row per flag in the form `FLAG 1: COVERED`:\n```canon\nFLAG 1: SILENT\nFLAG 2: COVERED\n```\nFLAG 1: COVERED', ['silent', 'covered']],
-		['rows as list items', '- FLAG 1: SILENT\n> **FLAG 2**: COVERED', ['silent', 'covered']],
+		['no rows outside a block', 'FLAG 1: COVERED\nFLAG 2: SILENT', [undefined, undefined]],
+		['no rows outside a block, around prose', 'Here:\nFLAG 1 — COVERED because the canon note moves his birthplace.\nFlag #2: SILENT.', [undefined, undefined]],
+		['no arrow row outside a block', '- Flag 1 → covered, though the canon note never mentions him.', [undefined, undefined]],
+		['no bold labels, even in a block', '```canon\n**Flag 1**: covered\n**Flag 2** - Contradicted\n```', [undefined, undefined]],
+		['no list or quote items, even in a block', '```canon\n- FLAG 1: SILENT\n> FLAG 2: COVERED\n```', [undefined, undefined]],
+		['no other spellings, even in a block', '```canon\nFlag #1: COVERED\nFLAG 2 — SILENT.\n```', [undefined, undefined]],
 		['no pair quoted inside a sentence of an unfenced reply', 'I cannot decide between "FLAG 1: COVERED" and "FLAG 1: SILENT", and FLAG 2 is hard: COVERED or not.', [undefined, undefined]],
-		['a row that qualifies its verdict', 'FLAG 1: not covered\nFLAG 2: SILENT', [undefined, 'silent']],
+		['a row that qualifies its verdict or says more', '```canon\nFLAG 1: not covered\nFLAG 2: COVERED because the canon note says so\n```', [undefined, undefined]],
 		['a missing row', '```canon\nFLAG 2: SILENT\n```', [undefined, 'silent']],
-		['a repeated row, taking the first', 'FLAG 1: SILENT\nFLAG 1: COVERED', ['silent', undefined]],
-		['rows out of range', 'FLAG 0: COVERED\nFLAG 3: COVERED', [undefined, undefined]],
+		['a repeated row, taking the first', '```canon\nFLAG 1: SILENT\nFLAG 1: COVERED\n```', ['silent', undefined]],
+		['rows out of range', '```canon\nFLAG 0: COVERED\nFLAG 3: COVERED\n```', [undefined, undefined]],
 		['no verdicts', 'The canon note covers the first line.', [undefined, undefined]],
 	])('reads verdicts from %s', (_, reply, want) => {
 		expect(parseFlagVerdicts(reply, 2, CANON_VERDICTS)).toEqual(want);
@@ -865,7 +869,7 @@ describe('the canon second pass', () => {
 	});
 
 	it('keeps a flag with no verdict, and keeps every flag when a contradicted or silent verdict comes back', async () => {
-		const { provider } = fakeProvider([{ type: 'text', delta: 'FLAG 1: CONTRADICTED' }, { type: 'done', finishReason: 'stop' }]);
+		const { provider } = fakeProvider([{ type: 'text', delta: '```canon\nFLAG 1: CONTRADICTED\n```' }, { type: 'done', finishReason: 'stop' }]);
 		const result = await checkFlagsAgainstCanon(provider, 'm', issues, canon, 'S.md', signal);
 		expect(result.issues).toEqual(issues);
 		expect(result.dropped).toBe(0);
@@ -874,6 +878,7 @@ describe('the canon second pass', () => {
 
 	it.each([
 		['no verdict at all', [{ type: 'text', delta: 'The first line agrees with the canon note.' }, { type: 'done', finishReason: 'stop' }] as StreamEvent[]],
+		['dropping rows outside a block', [{ type: 'text', delta: '- Flag 1 → covered, though the canon note never mentions him.\nFLAG 2: COVERED' }, { type: 'done', finishReason: 'stop' }] as StreamEvent[]],
 		['a failed request', new Error('boom')],
 	])('keeps every flag and says the pass failed on %s', async (_, events) => {
 		const { provider } = fakeProvider(events);
@@ -915,7 +920,7 @@ describe('the canon second pass', () => {
 		const result = await verifyFlagsAgainstNotes(provider, 'm', issues, new Map([['Characters/Kael.md', 'Born in Ashfall.']]), 'scope', 'S.md', signal);
 		expect(result).toEqual({ issues: [issues[0]], dropped: 1, thinking: '' });
 		expect(requests[0]?.tools).toBeUndefined();
-		expect(parseFlagVerdicts('FLAG 1: consistent', 1, NOTE_VERDICTS)).toEqual(['consistent']);
+		expect(parseFlagVerdicts('```verify\nFLAG 1: consistent\n```', 1, NOTE_VERDICTS)).toEqual(['consistent']);
 	});
 
 	it('keeps a flag whose note was cut or could not be read, whatever the verdict', async () => {
@@ -1220,7 +1225,7 @@ describe('a send through core', () => {
 
 	it('does not say nothing was checked beside an issue that cites the canon note', async () => {
 		const files = { 'Script/Scene 13.md': 'She waits.', [CANON]: 'She is gone.' };
-		const { core, conv } = setup(files, 'Script/Scene 13.md', [...checked(say('```lore\nLINE: She waits.\nVAULT: She is gone.\nNOTE: Sequel canon\n```')), say('FLAG 1: CONTRADICTS'), say('FLAG 1: CONTRADICTED')]);
+		const { core, conv } = setup(files, 'Script/Scene 13.md', [...checked(say('```lore\nLINE: She waits.\nVAULT: She is gone.\nNOTE: Sequel canon\n```')), say('```verify\nFLAG 1: CONTRADICTS\n```'), say('```canon\nFLAG 1: CONTRADICTED\n```')]);
 		await core.checkLore(conv, await core.loreScript(), check);
 		const result = conv.messages.at(-1)?.loreCheck;
 		expect(result?.issues).toMatchObject([{ line: 'She waits.', notePath: CANON }]);
@@ -1304,7 +1309,7 @@ describe('a send through core', () => {
 		const flags = '```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\nFIX: Ashfall made me what I am.\n\nLINE: I have always trusted this Council with my life.\nVAULT: Kael distrusts the Council.\nNOTE: Kael\n```';
 		const files = { 'Script/Scene 13.md': scene, 'Kael.md': 'Born in Ashfall. Distrusts the Council.', [CANON]: 'Kael was born in Frosthaven in the sequel.' };
 		const second: StreamEvent[] = [{ type: 'thinking', delta: 'Frosthaven is canon.' }, { type: 'text', delta: '```canon\nFLAG 1: COVERED\nFLAG 2: SILENT\n```' }, { type: 'usage', usage: { inputTokens: 7, outputTokens: 3 } }, { type: 'done', finishReason: 'stop' }];
-		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [[{ type: 'usage', usage: { inputTokens: 100, outputTokens: 20 } }, ...say(flags)], read('Kael.md'), say(flags), say('FLAG 1: CONTRADICTS\nFLAG 2: CONTRADICTS'), second]);
+		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [[{ type: 'usage', usage: { inputTokens: 100, outputTokens: 20 } }, ...say(flags)], read('Kael.md'), say(flags), say('```verify\nFLAG 1: CONTRADICTS\nFLAG 2: CONTRADICTS\n```'), second]);
 		const events: RunEvent[] = [];
 		await core.checkLore(conv, await core.loreScript(), { ...check, onEvent: (ev) => events.push(ev) });
 		// The first check, the hunt (with its tool round), the verification and the canon pass.
@@ -1334,7 +1339,7 @@ describe('a send through core', () => {
 	it('keeps every flag and says so when the pass gives no verdict', async () => {
 		const scene = 'KAEL\nFrosthaven made me what I am.\n';
 		const files = { 'Script/Scene 13.md': scene, 'Kael.md': 'Born in Ashfall.', [CANON]: 'Kael was born in Frosthaven in the sequel.' };
-		const { core, conv } = setup(files, 'Script/Scene 13.md', [...checked(say('```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\n```')), say('FLAG 1: CONTRADICTS'), say('I cannot tell.')]);
+		const { core, conv } = setup(files, 'Script/Scene 13.md', [...checked(say('```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\n```')), say('```verify\nFLAG 1: CONTRADICTS\n```'), say('I cannot tell.')]);
 		await core.checkLore(conv, await core.loreScript(), check);
 		expect(conv.messages.at(-1)?.loreCheck).toMatchObject({ issues: [{ line: 'Frosthaven made me what I am.' }], canonUnchecked: true });
 		expect(conv.messages.at(-1)?.loreCheck?.canonDropped).toBeUndefined();
@@ -1345,7 +1350,7 @@ describe('a send through core', () => {
 		['no flag: the hunt alone', { 'Script/Scene 13.md': 'KAEL\nFrosthaven made me what I am.\n', 'Kael.md': 'Born in Ashfall.', [CANON]: 'Kael was born in Frosthaven.' }, '```lore\n```', 2],
 		['only flags both checks left out: the hunt alone', { 'Script/Scene 13.md': 'KAEL\nFrosthaven made me what I am.\n', 'Kael.md': 'Born in Ashfall.', [CANON]: 'Kael was born in Frosthaven.' }, '```lore\nLINE: Words nobody wrote.\nVAULT: x\nNOTE: Kael\n```', 2],
 	])('runs only the passes that have something to do, with %s', async (_, files, reply, count) => {
-		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [...checked(say(reply)), say('FLAG 1: CONTRADICTS'), say('FLAG 1: COVERED')]);
+		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [...checked(say(reply)), say('```verify\nFLAG 1: CONTRADICTS\n```'), say('```canon\nFLAG 1: COVERED\n```')]);
 		await core.checkLore(conv, await core.loreScript(), check);
 		expect(requests).toHaveLength(count);
 		expect(conv.messages.at(-1)?.loreCheck?.canonDropped).toBeUndefined();
@@ -1365,7 +1370,7 @@ describe('a send through core', () => {
 		const files = { 'Script/Scene 13.md': scene, 'Kael.md': 'Born in Ashfall. Distrusts the Council.' };
 		const first = '```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\n```';
 		const hunt = '```lore\nLINE: I have always trusted this Council with my life.\nVAULT: Kael distrusts the Council.\nNOTE: Kael\nFIX: I have never trusted this Council.\n\nLINE: Frosthaven made me what I am.\nVAULT: Not born there.\nNOTE: Kael\n```';
-		const { core, conv } = setup(files, 'Script/Scene 13.md', [say(first), say(hunt), say('FLAG 1: CONTRADICTS\nFLAG 2: CONTRADICTS')]);
+		const { core, conv } = setup(files, 'Script/Scene 13.md', [say(first), say(hunt), say('```verify\nFLAG 1: CONTRADICTS\nFLAG 2: CONTRADICTS\n```')]);
 		await core.checkLore(conv, await core.loreScript(), check);
 		expect(conv.messages.at(-1)?.loreCheck?.issues).toMatchObject([
 			{ line: 'Frosthaven made me what I am.', says: 'Kael was born in Ashfall.' },
@@ -1377,7 +1382,7 @@ describe('a send through core', () => {
 	it('does not run the pass after Stop', async () => {
 		const files = { 'Script/Scene 13.md': 'KAEL\nFrosthaven made me what I am.\n', 'Kael.md': 'Born in Ashfall.', [CANON]: 'Kael was born in Frosthaven.' };
 		const controller = new AbortController();
-		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [say('```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\n```'), say('FLAG 1: COVERED')]);
+		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', [say('```lore\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.\nNOTE: Kael\n```'), say('```canon\nFLAG 1: COVERED\n```')]);
 		await core.checkLore(conv, await core.loreScript(), { ...check, signal: controller.signal, onEvent: (ev) => { if (ev.type === 'text_delta') controller.abort(); } });
 		expect(requests).toHaveLength(1);
 		expect(conv.messages.at(-1)?.loreCheck?.issues).toHaveLength(1);

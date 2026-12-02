@@ -371,8 +371,9 @@ the flags, asking per flag
 whether the note COVERS the line (states what it says, or overrides the lore
 fact the flag cites), CONTRADICTS it (which wins over COVERED) or is SILENT; covered flags
 are dropped (`canonDropped`). Each pass answers in a fenced block of `FLAG n:
-VERDICT` rows (`parseFlagVerdicts`: rows inside the reply's blocks when it has
-any, so the rules' example quoted outside one is not a verdict; a flag with no
+VERDICT` rows (`parseFlagVerdicts`: only `FLAG n: WORD` rows inside the
+reply's fenced blocks count, so a row outside a block, the rules' example
+quoted in the prose or a reply with no block gives no verdict; a flag with no
 row is kept). A pass that gives no verdict, or whose request fails, drops
 nothing and sets `notesUnchecked` or `canonUnchecked`. Stop ends the passes
 where it finds them and sets `passesStopped` instead, as it does when it

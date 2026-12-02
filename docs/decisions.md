@@ -742,8 +742,9 @@ cites (the canon note is the owner's word on what holds in the sequel, so a
 flag resting on lore it overrides is not a real problem). A line the canon
 note makes false stays flagged even then. Narrow questions also keep the verdict format trivial (`FLAG n:
 WORD` rows in a fenced block), which a small model writes reliably; the parser
-reads rows inside the reply's blocks only, because the rules' own example row
-quoted in the prose around them is not a verdict, and the example row names
+reads only those rows, inside the reply's blocks, because loose prose read as a
+verdict could drop a true flag and the rules' own example row quoted around
+them is not a verdict, and the example row names
 the verdict that keeps a flag for the same reason.
 
 Order: hunt, then verification, then canon. Verification runs over the hunt's
