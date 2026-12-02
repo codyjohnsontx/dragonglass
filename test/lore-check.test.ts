@@ -728,6 +728,21 @@ describe('the sources list of a lore check', () => {
 		expect(list?.vault.map((v) => v.link)).toEqual(['Mira', 'Kael', 'Oren', 'Sera']);
 	});
 
+	it('counts what the second check read as read for that check only, since its reads are not replayed', () => {
+		const messages: StoredMessage[] = [
+			{ id: 'u1', role: 'user', content: 'check', createdAt: 0, sources: [{ kind: 'vault', path: 'Script/Scene.md', seen: 'full' }, { kind: 'vault', path: 'Characters/Kael.md', seen: 'full' }] },
+			{ id: 'a1', role: 'assistant', content: '```lore\n```', createdAt: 0, loreCheck: { scriptPath: 'Script/Scene.md', issues: [] }, sources: [{ kind: 'vault', path: 'Characters/Mira.md', seen: 'full' }] },
+			{ id: 'u2', role: 'user', content: 'Who is Mira?', createdAt: 1, sources: [] },
+			{ id: 'a2', role: 'assistant', content: 'She is Kael\'s sister [[Characters/Mira.md]].', createdAt: 1 },
+		];
+		const { lists } = answerSources(messages, {}, (link) => link);
+		expect(lists.get('a1')?.vault).toEqual([
+			{ link: 'Kael', path: 'Characters/Kael.md', status: 'read' },
+			{ link: 'Mira', path: 'Characters/Mira.md', status: 'read' },
+		]);
+		expect(lists.get('a2')?.vault).toEqual([{ link: 'Characters/Mira.md', path: 'Characters/Mira.md', status: 'unread' }]);
+	});
+
 	it('lists what the turn read and was sent, under its own heading, not the script', () => {
 		const messages: StoredMessage[] = [
 			{ id: 'u', role: 'user', content: 'check', createdAt: 0, sources: [{ kind: 'vault', path: 'Script/Scene.md', seen: 'full' }, { kind: 'vault', path: 'Characters/Mira.md', seen: 'full' }] },
@@ -770,12 +785,18 @@ describe('the canon second pass', () => {
 		expect(user?.content).not.toContain('Ashfall made me what I am.');
 	});
 
-	it('drops a flag whose cited lore the canon note overrides, though the canon note does not state the line', async () => {
+	it('asks the canon pass to drop a flag whose cited lore the canon note overrides, unless the canon note makes the line false', async () => {
 		const overriding: ContextItem = { ...canon, content: "Kael's Ashfall origin no longer holds in the sequel." };
 		const flag = [issues[0]!];
 		const [, user] = canonPassMessages(flag, overriding, 'Script/Scene 13.md', 20_000, undefined);
 		expect(user?.content).toContain("Kael's Ashfall origin no longer holds in the sequel.");
 		expect(user?.content).toContain('FLAG 1\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.');
+		const rows = (user?.content ?? '').split('\n');
+		const covered = rows.find((r) => r.startsWith('- COVERED:')) ?? '';
+		const contradicted = rows.find((r) => r.startsWith('- CONTRADICTED:')) ?? '';
+		expect(covered).toMatch(/overrides[^.]*VAULT/);
+		expect(contradicted).toMatch(/wins over COVERED/);
+		expect(user?.content).not.toContain('whether the lore note is right does not matter');
 		const { provider } = fakeProvider([{ type: 'text', delta: '```canon\nFLAG 1: COVERED\n```' }, { type: 'done', finishReason: 'stop' }]);
 		const result = await checkFlagsAgainstCanon(provider, 'm', flag, overriding, 'Script/Scene 13.md', signal);
 		expect(result).toMatchObject({ issues: [], dropped: 1 });

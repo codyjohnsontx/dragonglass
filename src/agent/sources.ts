@@ -153,8 +153,9 @@ export function sanitizeSources(raw: unknown): Source[] {
  * A note counts as read when a tool result earlier in the conversation, up to
  * the end of this turn, showed its text (tool results are replayed every
  * turn), or when this turn's attached context did (attached context is sent
- * with its own turn only); a note sent only as a selection counts as an
- * excerpt. Links to notes the turn proposed changes to are left out. Web
+ * with its own turn only), or when this turn's lore check's second check
+ * read it (its tool rounds are not stored, so they count for that turn only);
+ * a note sent only as a selection counts as an excerpt. Links to notes the turn proposed changes to are left out. Web
  * numbers run across the conversation, as the web tools number them, so a
  * turn may cite a page an earlier turn's search found (its result is
  * replayed); a number no result gave so far is unverified.
@@ -182,6 +183,7 @@ export function answerSources(
 	while (i < messages.length) {
 		const turnContext = new Map<string, 'full' | 'excerpt'>();
 		const turnTools = new Set<string>();
+		const turnChecked = new Map<string, 'full' | 'excerpt'>();
 		const proposed = new Set<string>();
 		const assistants: StoredMessage[] = [];
 		const user = messages[i]?.role === 'user' ? messages[i]! : null;
@@ -196,8 +198,15 @@ export function answerSources(
 		for (; i < messages.length && messages[i]!.role !== 'user'; i++) {
 			const m = messages[i]!;
 			if (m.role === 'assistant') assistants.push(m);
-			// A lore check reply carries what its second check read.
-			if (m.role !== 'tool' && !(m.role === 'assistant' && m.loreCheck)) continue;
+			if (m.role === 'assistant' && m.loreCheck) {
+				for (const s of sanitizeSources(m.sources)) {
+					if (s.kind !== 'vault') continue;
+					if (turnChecked.get(s.path) !== 'full') turnChecked.set(s.path, s.seen);
+					turnTools.add(s.path);
+				}
+				continue;
+			}
+			if (m.role !== 'tool') continue;
 			const proposal = m.proposalId ? proposals[m.proposalId] : undefined;
 			if (proposal) touchedPaths(proposal).forEach((path) => proposed.add(path));
 			for (const s of sanitizeSources(m.sources)) {
@@ -216,7 +225,7 @@ export function answerSources(
 		for (const a of assistants) webByMessage.set(a.id, web);
 		if (!turnRecorded) continue;
 		const status = (path: string): VaultCitationStatus => {
-			const sent = turnContext.get(path);
+			const sent = turnContext.get(path) === 'full' ? 'full' : (turnChecked.get(path) ?? turnContext.get(path));
 			const shown = seenEver.get(path);
 			if (sent === 'full' || shown === 'full') return 'read';
 			if (!historyRecorded) return 'unchecked';
