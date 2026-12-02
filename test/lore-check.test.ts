@@ -676,7 +676,7 @@ describe('the issue list', () => {
 		expect(loreNotes({ scriptPath: 's', issues: [], huntFailed: true })).toEqual(['The second check gave no list, so a contradiction the first missed can still be missed.']);
 		expect(loreNotes({ scriptPath: 's', issues: [], notesDropped: 1 })).toEqual(['1 flag was dropped: read again, the note cited does not contradict the line.']);
 		expect(loreNotes({ scriptPath: 's', issues: [ISSUE], notesDropped: 2 })[0]).toMatch(/^2 flags were dropped: read again/);
-		expect(loreNotes({ scriptPath: 's', issues: [ISSUE], notesUnchecked: true })).toEqual(['The flags were not read again against their notes, as the model gave no verdict, so a false flag can still be listed.']);
+		expect(loreNotes({ scriptPath: 's', issues: [ISSUE], notesUnchecked: true })).toEqual(['The flags were not read again against their notes, as the model gave no verdict or the notes did not fit, so a false flag can still be listed.']);
 		expect(loreNotes({ scriptPath: 's', issues: [], canonDropped: 1 })).toEqual(['1 flag was dropped: the sequel canon note says that line is deliberate.']);
 		expect(loreNotes({ scriptPath: 's', issues: [ISSUE], canonDropped: 2 })).toEqual(['2 flags were dropped: the sequel canon note says those lines are deliberate.']);
 		expect(loreNotes({ scriptPath: 's', issues: [ISSUE], canonUnchecked: true })).toEqual(['The flags were not tested against the sequel canon note, as the model gave no verdict, so a line it covers can still be listed.']);
@@ -768,6 +768,17 @@ describe('the canon second pass', () => {
 		expect(user?.content).not.toContain('`FLAG 1: COVERED`');
 		// The fix is not the question.
 		expect(user?.content).not.toContain('Ashfall made me what I am.');
+	});
+
+	it('drops a flag whose cited lore the canon note overrides, though the canon note does not state the line', async () => {
+		const overriding: ContextItem = { ...canon, content: "Kael's Ashfall origin no longer holds in the sequel." };
+		const flag = [issues[0]!];
+		const [, user] = canonPassMessages(flag, overriding, 'Script/Scene 13.md', 20_000, undefined);
+		expect(user?.content).toContain("Kael's Ashfall origin no longer holds in the sequel.");
+		expect(user?.content).toContain('FLAG 1\nLINE: Frosthaven made me what I am.\nVAULT: Kael was born in Ashfall.');
+		const { provider } = fakeProvider([{ type: 'text', delta: '```canon\nFLAG 1: COVERED\n```' }, { type: 'done', finishReason: 'stop' }]);
+		const result = await checkFlagsAgainstCanon(provider, 'm', flag, overriding, 'Script/Scene 13.md', signal);
+		expect(result).toMatchObject({ issues: [], dropped: 1 });
 	});
 
 	it('defuses a flag that could close the block it is in, and cuts a canon note to the note limit', () => {
@@ -898,7 +909,16 @@ describe('the canon second pass', () => {
 
 	it('keeps every flag and says the verification failed when no verdict comes back', async () => {
 		const { provider } = fakeProvider([{ type: 'text', delta: 'Both seem fine.' }, { type: 'done', finishReason: 'stop' }]);
-		expect(await verifyFlagsAgainstNotes(provider, 'm', issues, new Map(), 'scope', 'S.md', signal)).toMatchObject({ issues, dropped: 0, failed: true });
+		const result = await verifyFlagsAgainstNotes(provider, 'm', issues, new Map([['Characters/Kael.md', 'Born in Ashfall.']]), 'scope', 'S.md', signal);
+		expect(result).toMatchObject({ issues, dropped: 0, failed: true });
+		expect(result.unasked).toBeUndefined();
+	});
+
+	it('asks nothing when no note cited fits in full, and says the flags were not read again', async () => {
+		const { provider, requests } = fakeProvider([{ type: 'text', delta: '```verify\nFLAG 1: CONSISTENT\nFLAG 2: CONSISTENT\n```' }, { type: 'done', finishReason: 'stop' }]);
+		const result = await verifyFlagsAgainstNotes(provider, 'm', issues, new Map([['Characters/Kael.md', 'lore '.repeat(3_000)]]), 'She waits by the gate. '.repeat(60), 'S.md', signal, { noteTokens: 400 });
+		expect(result).toMatchObject({ issues, dropped: 0, failed: true, unasked: true });
+		expect(requests).toHaveLength(0);
 	});
 
 	describe('run together', () => {
@@ -939,6 +959,7 @@ describe('the canon second pass', () => {
 				provider,
 				model: 'm',
 				hunt: hunting(ended(block(['Your uncle Oren would have hated this.', "Oren is Mira's father.", 'Mira'], ['Frosthaven made me what I am.', 'Again.', 'Kael'], ['Nobody wrote this.', 'x', 'Kael']), { inputTokens: 50, outputTokens: 5 })),
+				firstRaw: [],
 				ground,
 				contextPaths: new Set(['Script/Scene 13.md', 'Characters/Kael.md']),
 				readNote: (path) => Promise.resolve(path === 'Characters/Kael.md' ? 'Born in Ashfall.' : path === 'Characters/Mira.md' ? 'Daughter of Oren.' : null),
@@ -986,6 +1007,23 @@ describe('the canon second pass', () => {
 			expect(out.issues).toEqual(issues);
 			expect(out.huntFailed).toBe(true);
 			expect(out.leftOut).toBeUndefined();
+		});
+
+		it('does not count again a record the first check already left out', async () => {
+			const ghost = { line: 'Nobody wrote this.', says: 'x', note: 'Ghost' };
+			const { opts } = passes([verdicts('verify', 'CONTRADICTS', 'CONTRADICTS'), verdicts('canon', 'SILENT', 'SILENT')], { firstRaw: [ghost], hunt: hunting(ended(block(['Nobody wrote this.', 'x', 'Ghost'], ['Words nobody else wrote.', 'y', 'Ghost']))) });
+			const out = await runSecondPasses({ issues, leftOut: 1 }, opts);
+			expect(out.leftOut).toBe(2);
+		});
+
+		it('skips the verification request when no note cited could be read, and says so', async () => {
+			const { requests, opts } = passes([verdicts('canon', 'SILENT', 'SILENT')], { readNote: () => Promise.resolve(null), hunt: hunting(ended(block())) });
+			const out = await runSecondPasses({ issues }, opts);
+			expect(out.issues).toEqual(issues);
+			expect(out.notesUnchecked).toBe(true);
+			expect(requests).toHaveLength(1);
+			expect(requests[0]?.messages[1]?.content).toContain('sequel canon note');
+			expect(out.requests).toBe(2);
 		});
 
 		it('reads and tests nothing when no flag is left after the hunt', async () => {
@@ -1205,8 +1243,8 @@ describe('a send through core', () => {
 		const { core, conv, requests } = setup(files, 'Script/Scene 13.md', checked(say('```lore\nLINE: She waits.\nVAULT: She left.\nNOTE: Kael\n```')), 2 * (estimateTokens(scene) + room));
 		await core.checkLore(conv, await core.loreScript(), check);
 		expect(requests[0]?.messages[1]?.content).not.toContain('<<<note path="Kael.md">>>');
-		// Both checks flagged the line against the unsent note, so both flags are left out.
-		expect(conv.messages.at(-1)?.loreCheck).toEqual({ scriptPath: 'Script/Scene 13.md', issues: [], leftOut: 2, readNoLore: true, loreCut: 1, requests: 1 });
+		// Both checks flagged the line against the unsent note with the same record: one claim, left out once.
+		expect(conv.messages.at(-1)?.loreCheck).toEqual({ scriptPath: 'Script/Scene 13.md', issues: [], leftOut: 1, readNoLore: true, loreCut: 1, requests: 1 });
 	});
 
 	it('does not call a check cut over a blank note the script names', async () => {

@@ -737,7 +737,10 @@ one request asked to do everything: the hunt is the first check again, the
 verification shows each flag beside the text of the note it cites and the
 script and asks only whether the note contradicts the line, and the canon pass
 shows the flags beside the canon note and asks only whether the note covers
-the line. Narrow questions also keep the verdict format trivial (`FLAG n:
+the line, by saying what it says or by overriding the lore fact the flag
+cites (the canon note is the owner's word on what holds in the sequel, so a
+flag resting on lore it overrides is not a real problem). A line the canon
+note makes false stays flagged even then. Narrow questions also keep the verdict format trivial (`FLAG n:
 WORD` rows in a fenced block), which a small model writes reliably; the parser
 reads rows inside the reply's blocks only, because the rules' own example row
 quoted in the prose around them is not a verdict, and the example row names
@@ -748,8 +751,10 @@ flags too, so a second run's false flags get the same reading as the first's.
 The canon pass is last and only with a canon note, over whatever is left.
 
 What a pass may do: drop, never add or rewrite. Verification drops a flag the
-model finds consistent with its note, shown in full, the canon pass drops a flag the canon
-note covers, and the hunt adds a flag only on a line not yet listed (a line is
+model finds consistent with its note, shown in full (with no cited note
+shown in full the request is not made and the card says the flags were not
+read again), the canon pass drops a flag the canon note covers or whose lore
+it overrides, and the hunt adds a flag only on a line not yet listed (a line is
 listed once). A pass that gives no verdict, or whose request fails, drops
 nothing and the card says so (`notesUnchecked`, `canonUnchecked`,
 `huntFailed`), on the rule from decision 22: a flag shown is read and ignored,
@@ -770,7 +775,10 @@ and the notes the hunt read are recorded on the reply's `sources` so the
 the reply's thinking, so the owner can read why a flag went.
 
 Measured on qwen3:8b with the same lab as decision 22, five runs each, before
-and after (figures in the PR that introduced the passes and in the README):
+and after (figures in the PR that introduced the passes and in the README).
+These figures were measured at commit 062f2e6, before the fix rounds bounded
+the verification prompt and kept flags whose cited note was cut, and they are
+being re-measured on the shipped head.
 On the planted scene the passes found 17 of 20 against 13 (per run 4, 4, 4,
 2, 3 against 4, 1, 4, 2, 2), with no false flags either way; the hunt added
 3 and verification dropped 1 true flag whose cited note did not state the

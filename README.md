@@ -378,8 +378,10 @@ A check is more than one model turn. After the first, Dragonglass runs the
 same check again and adds anything the second finds on other lines; then it
 puts every flag back to the model beside the note it cites and drops the flags
 the model finds consistent with the note; and when a sequel canon note exists it
-asks which flags the note covers and drops those. The card says what each pass
-dropped, and when a pass gave no answer (then nothing is dropped). The status
+asks which flags the note covers, either by saying what the line says or by
+overriding the lore the flag cites, and drops those. A flag whose note did not
+fit in full is never dropped by the second reading. The card says what each
+pass dropped, and when a pass gave no answer (then nothing is dropped). The status
 line under the reply names the pass that is running. A check therefore takes
 several model requests, roughly three times the first turn on a local model;
 the usage line counts them.
@@ -390,7 +392,8 @@ yourself or let Intentional add to it. It goes with every message and the model
 is told it overrides the other notes for drafting and for the lore check. A line
 added through Intentional is reliable: it is never flagged again. A change in
 your own words is put to the model once more for every flag a check finds, and
-a flag on a line the note covers is dropped; how often that holds depends on
+a flag on a line the note covers, or resting on lore it overrides, is dropped;
+how often that holds depends on
 the model (figures under "What works"). A draft is not guaranteed to follow
 the canon note, and with one present a small model often proposes edits to your
 notes alongside or instead of the draft; nothing changes unless you approve one.
@@ -466,6 +469,9 @@ and the median check took two to three times as long on the longer scenes and
 up to eight times on the quick ones (67 to 250 seconds against 17 to 93), with
 the worst run 24 minutes when the model thought in circles. Use Intentional on
 a false flag: a line it records is never flagged again.
+These figures were measured at commit 062f2e6, before the fix rounds bounded
+the verification prompt and kept flags whose cited note was cut, and they are
+being re-measured on the shipped head.
 Drafting with the canon note is not verified to follow it. Asked for a short
 scene where Kael names his birthplace, with the canon note moving it to
 Frosthaven and the script's own mentions changed to Ashfall so Frosthaven could

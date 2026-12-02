@@ -355,18 +355,21 @@ final list). The **hunt** is a second full check: `runAgent` again with the
 same request, tools and prompt, whose reply is parsed and grounded the same
 way against the context's paths plus what its own tool results showed. A flag
 on a line not yet listed is added; one on a listed line is not a second claim;
-its flags that fail grounding join `leftOut`; a hunt with no list sets
+its flags that fail grounding join `leftOut`, except exact repeats of the
+first check's records; a hunt with no list sets
 `huntFailed`. **Verification** (`verifyFlagsAgainstNotes`) is one tool-free
 request that lists every flag left with the script and the text of each note
 cited, read from the vault and cut to what the script leaves of the note
 budget, and asks per flag
 whether the note CONTRADICTS the line or is CONSISTENT with it; consistent
 flags are dropped (`notesDropped`), except those whose note was cut or could
-not be read, which are kept whatever the verdict. The **canon pass**
+not be read, which are kept whatever the verdict; when that is every flag,
+the request is not made and `notesUnchecked` is set. The **canon pass**
 (`checkFlagsAgainstCanon`) runs when a canon note went with the check and
 flags remain: one request with the canon note, cut to the note budget, and
 the flags, asking per flag
-whether the note COVERS the line, CONTRADICTS it or is SILENT; covered flags
+whether the note COVERS the line (states what it says, or overrides the lore
+fact the flag cites), CONTRADICTS it (which wins over COVERED) or is SILENT; covered flags
 are dropped (`canonDropped`). Each pass answers in a fenced block of `FLAG n:
 VERDICT` rows (`parseFlagVerdicts`: rows inside the reply's blocks when it has
 any, so the rules' example quoted outside one is not a verdict; a flag with no

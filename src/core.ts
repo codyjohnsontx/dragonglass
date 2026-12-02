@@ -246,7 +246,7 @@ export class DragonglassCore {
 						if (lore && issues) {
 							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
 							if (opts.signal.aborted) current.loreCheck.passesStopped = true;
-							else await this.lorePasses(conv, current, current.loreCheck, lore, context, canon, userMsg.id, noteTokens, run, opts);
+							else await this.lorePasses(conv, current, current.loreCheck, issues, lore, context, canon, userMsg.id, noteTokens, run, opts);
 						}
 					}
 					this.store.touch(conv);
@@ -342,12 +342,13 @@ export class DragonglassCore {
 	 * land on the reply; nothing of them joins the conversation the model
 	 * sees next time.
 	 */
-	private async lorePasses(conv: Conversation, message: StoredMessage, check: LoreCheckRecord, lore: NonNullable<SendOptions['loreCheck']>, context: ContextItem[], canon: ContextItem | null, userId: string, noteTokens: number | undefined, run: Omit<RunOptions, 'onMessages'>, opts: SendOptions): Promise<void> {
+	private async lorePasses(conv: Conversation, message: StoredMessage, check: LoreCheckRecord, firstRaw: RawIssue[], lore: NonNullable<SendOptions['loreCheck']>, context: ContextItem[], canon: ContextItem | null, userId: string, noteTokens: number | undefined, run: Omit<RunOptions, 'onMessages'>, opts: SendOptions): Promise<void> {
 		const { scope, notes, ground } = this.loreGround(lore, context, canon, noteTokens);
 		const outcome = await runSecondPasses(check, {
 			provider: run.provider,
 			model: run.model,
 			hunt: () => runAgent(run),
+			firstRaw,
 			ground,
 			contextPaths: new Set(context.flatMap((item) => (item.path ? [item.path] : []))),
 			readNote: (path) => this.vault.readNote(path),

@@ -96,7 +96,7 @@ export function loreNotes(check: LoreCheckRecord): string[] {
 	if (check.huntFailed) notes.push('The second check gave no list, so a contradiction the first missed can still be missed.');
 	const reread = check.notesDropped ?? 0;
 	if (reread > 0) notes.push(`${reread} ${reread === 1 ? 'flag was' : 'flags were'} dropped: read again, the note cited does not contradict the line.`);
-	if (check.notesUnchecked) notes.push('The flags were not read again against their notes, as the model gave no verdict, so a false flag can still be listed.');
+	if (check.notesUnchecked) notes.push('The flags were not read again against their notes, as the model gave no verdict or the notes did not fit, so a false flag can still be listed.');
 	const dropped = check.canonDropped ?? 0;
 	if (dropped > 0) notes.push(`${dropped} ${dropped === 1 ? 'flag was' : 'flags were'} dropped: the sequel canon note says ${dropped === 1 ? 'that line is' : 'those lines are'} deliberate.`);
 	if (check.canonUnchecked) notes.push('The flags were not tested against the sequel canon note, as the model gave no verdict, so a line it covers can still be listed.');

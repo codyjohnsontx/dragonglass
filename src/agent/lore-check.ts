@@ -473,8 +473,10 @@ export interface FlagPassResult {
 	issues: LoreIssue[];
 	/** Flags dropped. */
 	dropped: number;
-	/** No verdict could be read, or the request failed: nothing was dropped. */
+	/** No verdict could be read, or the request failed or was not made: nothing was dropped. */
 	failed?: true;
+	/** Not asked: no flag's note fitted in full, so no verdict could drop one. */
+	unasked?: true;
 	/** Reasoning the model streamed, for the reply's thinking block. */
 	thinking: string;
 	usage?: Usage;
@@ -565,15 +567,16 @@ export function verifyFlagsMessages(issues: readonly LoreIssue[], notes: Readonl
 	return { messages, partial };
 }
 
-/** Verification: drop the flags whose note, shown in full and read again, does not contradict the line. `notes` holds the text of each note cited, by path. */
-export function verifyFlagsAgainstNotes(provider: Provider, model: string, issues: LoreIssue[], notes: ReadonlyMap<string, string>, scope: string, scriptPath: string, signal: AbortSignal, opts: FlagPassOptions & { noteTokens?: number } = {}): Promise<FlagPassResult> {
+/** Verification: drop the flags whose note, shown in full and read again, does not contradict the line. `notes` holds the text of each note cited, by path. With no note shown in full, nothing is asked. */
+export async function verifyFlagsAgainstNotes(provider: Provider, model: string, issues: LoreIssue[], notes: ReadonlyMap<string, string>, scope: string, scriptPath: string, signal: AbortSignal, opts: FlagPassOptions & { noteTokens?: number } = {}): Promise<FlagPassResult> {
 	const { messages, partial } = verifyFlagsMessages(issues, notes, scope, scriptPath, opts.maxCharsPerNote ?? DEFAULT_SETTINGS.maxCharsPerNote, opts.noteTokens);
+	if (issues.every((issue) => partial.has(issue.notePath))) return { issues, dropped: 0, failed: true, unasked: true, thinking: '' };
 	return flagPass(provider, model, issues, messages, NOTE_VERDICTS, 'consistent', signal, opts, (issue) => partial.has(issue.notePath));
 }
 
 // ----- the canon pass
 
-/** What the canon pass decides about one flag: the canon note covers the line, contradicts it, or says nothing about it. */
+/** What the canon pass decides about one flag: the canon note covers the line or overrides the lore the flag cites, contradicts the line, or says nothing about either. */
 export type CanonVerdict = 'covered' | 'contradicted' | 'silent';
 export const CANON_VERDICTS: readonly CanonVerdict[] = ['covered', 'contradicted', 'silent'];
 
@@ -593,10 +596,10 @@ export function canonPassMessages(issues: readonly LoreIssue[], canon: ContextIt
 		listFlags(issues),
 		[
 			'For each flag, say what the canon note does to it:',
-			'- COVERED: the canon note states, or clearly implies, what the line says, so the line is a deliberate change and the flag is wrong. A line that says the same thing as the canon note in other words, or with more or less detail, is COVERED.',
-			'- CONTRADICTED: the canon note states a fact that the line makes false.',
-			'- SILENT: the canon note says nothing that bears on the line.',
-			'Judge from the canon note alone; whether the lore note is right does not matter here.',
+			'- COVERED: the canon note states, or clearly implies, what the line says, or it overrides or withdraws what VAULT says, so the line is a deliberate change and the flag is wrong. A line that says the same thing as the canon note in other words, or with more or less detail, is COVERED.',
+			'- CONTRADICTED: the canon note states a fact that the line makes false. This wins over COVERED: a line the canon note makes false stays flagged even where the canon note also overrides VAULT.',
+			'- SILENT: the canon note says nothing that bears on the line or on what VAULT says.',
+			'The canon note is the user\'s word on what holds in the sequel: where it and a lore note differ, the canon note wins.',
 		].join('\n'),
 		replyFormat('canon', 'silent'),
 	].join('\n\n');
@@ -606,7 +609,7 @@ export function canonPassMessages(issues: readonly LoreIssue[], canon: ContextIt
 	];
 }
 
-/** The canon pass: drop the flags the canon note covers. */
+/** The canon pass: drop the flags the canon note covers or whose lore it overrides. */
 export function checkFlagsAgainstCanon(provider: Provider, model: string, issues: LoreIssue[], canon: ContextItem, scriptPath: string, signal: AbortSignal, opts: FlagPassOptions & { noteTokens?: number } = {}): Promise<FlagPassResult> {
 	const messages = canonPassMessages(issues, canon, scriptPath, opts.maxCharsPerNote ?? DEFAULT_SETTINGS.maxCharsPerNote, opts.noteTokens);
 	return flagPass(provider, model, issues, messages, CANON_VERDICTS, 'covered', signal, opts);
@@ -619,6 +622,8 @@ export interface SecondPassOptions {
 	model: string;
 	/** A fresh full check with the first check's request: its events, as `runAgent` yields them. */
 	hunt: () => AsyncIterable<RunEvent>;
+	/** The first check's records as the model wrote them, before grounding. */
+	firstRaw: readonly RawIssue[];
 	/** Grounds a check's records as the first check's were, against what `shown` says the model saw. */
 	ground: (raw: readonly RawIssue[], shown: ReadonlySet<string>) => Pick<LoreCheckRecord, 'issues' | 'leftOut'>;
 	/** Vault paths the check's context sent, which the hunt is sent too. */
@@ -648,7 +653,8 @@ export interface SecondPassOutcome extends Pick<LoreCheckRecord, 'issues' | 'lef
  * The passes after the first check, in order: the hunt, verification against
  * the notes cited, the canon pass. The hunt adds a flag only on a line not yet
  * listed, since a line is listed once, and its flags that fail grounding join
- * the left-out count. Verification and the canon pass run only over flags
+ * the left-out count, except exact repeats of the first check's records, which
+ * that check counted already. Verification and the canon pass run only over flags
  * that remain; the canon pass only when a canon note went with the check.
  * Stop ends the passes where it finds them, keeping what was decided so far,
  * and is reported as `passesStopped`, not as a pass that gave no answer.
@@ -693,7 +699,8 @@ export async function runSecondPasses(first: Pick<LoreCheckRecord, 'issues' | 'l
 	const raw = failed || calls > 0 ? null : parseLoreBlock(content);
 	if (raw !== null) {
 		const found = o.ground(raw, shown);
-		leftOut += found.leftOut ?? 0;
+		const fresh = raw.filter((r) => !o.firstRaw.some((f) => f.line === r.line && f.says === r.says && f.note === r.note));
+		leftOut += o.ground(fresh, shown).leftOut ?? 0;
 		for (const issue of found.issues) if (!out.issues.some((i) => i.line === issue.line)) out.issues.push(issue);
 	}
 	if (leftOut > 0) out.leftOut = leftOut;
@@ -708,8 +715,8 @@ export async function runSecondPasses(first: Pick<LoreCheckRecord, 'issues' | 'l
 		const text = await o.readNote(path);
 		if (text !== null) notes.set(path, text);
 	}
-	request();
 	const verified = await verifyFlagsAgainstNotes(o.provider, o.model, out.issues, notes, o.scope, o.scriptPath, o.signal, { maxCharsPerNote: o.maxCharsPerNote, noteTokens: o.noteTokens, onThinking: think });
+	if (!verified.unasked) request();
 	out.issues = verified.issues;
 	if (verified.dropped > 0) out.notesDropped = verified.dropped;
 	add(verified.usage);
