@@ -237,8 +237,8 @@ export function answerSources(
 		const check = assistants.find((a) => a.loreCheck)?.loreCheck;
 		if (check) list.vault = [];
 		if (list.vault.length === 0 && readFor) {
-			// A lore check is also sent the notes the script names; everything sent but the script itself counts.
-			const read = check ? [...[...turnContext.keys()].filter((p) => p !== check.scriptPath), ...turnTools] : [...turnTools];
+			// A lore check is also sent the notes the script names; everything sent or read but the script itself counts.
+			const read = check ? [...turnContext.keys(), ...turnTools].filter((p) => p !== check.scriptPath) : [...turnTools];
 			for (const shown of new Set(read)) {
 				if (proposed.has(shown)) continue;
 				const path = resolve(shown);

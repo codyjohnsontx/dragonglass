@@ -431,9 +431,9 @@ export function loreCheckRules(scriptPath: string, toolsEnabled: boolean, canon:
 /** A flag's verdict from a pass, by position; undefined where the reply gave none. */
 const FLAG_HEADER = 'FLAG';
 
-/** The flags as a pass lists them: numbered from 1, each with the line, the claim and the note, all as data. The fix is left out: no pass asks how to change a line. */
+/** The flags as a pass lists them: numbered from 1, each with the line, the claim and the note by its path, all as data. The path, not the name, since two notes can share a name and the verification labels the notes it shows by path. The fix is left out: no pass asks how to change a line. */
 function listFlags(issues: readonly LoreIssue[]): string {
-	return issues.map((i, n) => `${FLAG_HEADER} ${n + 1}\nLINE: ${defuse(i.line)}\nVAULT: ${defuse(i.says)}\nNOTE: ${defuse(i.note)}`).join('\n\n');
+	return issues.map((i, n) => `${FLAG_HEADER} ${n + 1}\nLINE: ${defuse(i.line)}\nVAULT: ${defuse(i.says)}\nNOTE: ${defuse(i.notePath)}`).join('\n\n');
 }
 
 /** The script a check covered, framed as data for a pass. */
@@ -452,14 +452,16 @@ function replyFormat(fence: string, keep: string): string {
  * writes it: `**Flag 2** - covered`, `Flag #2 — SILENT.` A qualified verdict
  * (`not covered`) is none. Rows are read inside the reply's fenced blocks
  * when it has any, so a row quoted in the prose around them (the rules'
- * example, say) is not a verdict, and anywhere in a reply with no block, since
- * the shape is unambiguous; the first row for a flag counts.
+ * example, say) is not a verdict, and on any line of a reply with no block,
+ * where a row must start its line so a pair quoted mid-sentence does not
+ * count; the first row for a flag counts.
  */
 export function parseFlagVerdicts<T extends string>(reply: string, count: number, words: readonly T[]): Array<T | undefined> {
 	const out: Array<T | undefined> = Array.from({ length: count }, () => undefined);
 	const blocks = [...reply.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)].map((m) => m[1]!);
 	const text = blocks.length > 0 ? blocks.join('\n') : reply;
-	const row = new RegExp(`\\bflag\\s*#?\\s*(\\d+)\\**\\s*[:\\-–—=>→]*\\s*[*_\`"'\\s]*(${words.join('|')})\\b`, 'gi');
+	// A row starts its line, after list, quote or bold markers: a pair quoted inside a sentence is not a verdict.
+	const row = new RegExp(`^[\\s>*_\\-]*flag\\s*#?\\s*(\\d+)\\**\\s*[:\\-–—=>→]*\\s*[*_\`"'\\s]*(${words.join('|')})\\b`, 'gim');
 	for (const m of text.matchAll(row)) {
 		const at = Number(m[1]) - 1;
 		if (at >= 0 && at < count && out[at] === undefined) out[at] = m[2]!.toLowerCase() as T;

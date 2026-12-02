@@ -98,7 +98,7 @@ export function loreNotes(check: LoreCheckRecord): string[] {
 	if (reread > 0) notes.push(`${reread} ${reread === 1 ? 'flag was' : 'flags were'} dropped: read again, the note cited does not contradict the line.`);
 	if (check.notesUnchecked) notes.push('The flags were not read again against their notes, as the model gave no verdict or the notes did not fit, so a false flag can still be listed.');
 	const dropped = check.canonDropped ?? 0;
-	if (dropped > 0) notes.push(`${dropped} ${dropped === 1 ? 'flag was' : 'flags were'} dropped: the sequel canon note says ${dropped === 1 ? 'that line is' : 'those lines are'} deliberate.`);
+	if (dropped > 0) notes.push(`${dropped} ${dropped === 1 ? 'flag was' : 'flags were'} dropped: the sequel canon note covers ${dropped === 1 ? 'that line or overrides the lore it was' : 'those lines or overrides the lore they were'} checked against.`);
 	if (check.canonUnchecked) notes.push('The flags were not tested against the sequel canon note, as the model gave no verdict, so a line it covers can still be listed.');
 	const cut = check.loreCut ?? 0;
 	if (cut > 0) notes.push(`${cut} ${cut === 1 ? 'note' : 'notes'} the script names did not fit in the model's context in full, so a contradiction with ${cut === 1 ? 'it' : 'them'} can be missed.`);
