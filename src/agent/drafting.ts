@@ -374,7 +374,7 @@ const DRAFT_ASK = /(?:^|[.!?;:]\s+|\b(?:please|can you|could you|would you|will 
 const WRITE_VERB = /\b(?:write|compose|sketch)\b/;
 const SCENE_WORD = /\b(?:scenes?|dialogue|beats?|exchanges?|monologues?|lines?|conversations?|moments?|confrontations?|cold open)\b/;
 /** Words that ask for a change to the vault or to text already there, which keep the write tools; verbs a scene narrates ("Mira saves Kael") only in their base form. */
-const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|additions?|append(?:s|ed)?|insert(?:s|ed)?|rewrit(?:e|es|ten)|revis(?:e|es|ed|ions?)|create|save|add|put|move|rename|delete|remove|replace|fix|change)\b/;
+const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|additions?|append(?:s|ed|ing)?|insert(?:s|ed|ing)?|rewrit(?:e|es|ten|ing)|revis(?:e|es|ed|ing|ions?)|create|save|add|put|move|rename|delete|remove|replace|fix|change)\b/;
 
 /**
  * A first draft request: a send that asks for scene text ("draft ...", or

@@ -289,6 +289,10 @@ describe('drafting rules in the system prompt', () => {
 			'Draft a scene that fixes the timeline, with updates to the lore.',
 			'Draft the exchange plus additions for the Council page.',
 			'Write a scene once the Ashfall page is edited.',
+			'Draft a scene, appending it to the script.',
+			'Draft the gate scene, inserting it after the council.',
+			'Write the confrontation, rewriting the end of this one.',
+			'Draft the beat, revising what Kael says at the gate.',
 		])
 			expect(asks(text), text).toBe(false);
 		// Edits to the script that ask for no draft.
