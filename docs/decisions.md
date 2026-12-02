@@ -716,3 +716,97 @@ from an old check should not land on the wrong line; the review's hash then
 covers everything after the click. While an issue's proposal is pending, stale
 or applied the buttons are hidden, since offering a second proposal on the same
 line invites the second to go stale; reject or undo brings them back.
+
+## 23. A lore check runs three passes after the first: a second check, a reading of each flag against its note, and the canon pass
+
+Decision 22 left two limits measured on qwen3:8b: a canon change in the
+owner's own words barely moved the model (an agreeing line flagged in 3 of 5
+runs against 4 of 5 with no canon note, and in the app the flags cited the
+canon note itself), the clean scene drew false flags in 3 of 5 runs, and 11 of
+20 planted contradictions were found. The owner chose to address all three in
+one build ("verify and hunt") rather than the canon case alone, and to leave
+the write tools on draft requests for a later build (roadmap).
+
+Why passes and not a better first prompt: decision 22 already found that no
+wording removed the false flags, and that the model's variance between runs
+is large (per run 3, 2, 3, 3 and 0 of 4 plants). A second independent run
+turns that variance into coverage, since two runs miss different lines, and
+a reader with nothing to find is a better judge of a flag than the finder was.
+So the passes are three separate requests with three narrow questions, not
+one request asked to do everything: the hunt is the first check again, the
+verification shows each flag beside the text of the note it cites and the
+script and asks only whether the note contradicts the line, and the canon pass
+shows the flags beside the canon note and asks only whether the note covers
+the line, by saying what it says or by overriding the lore fact the flag
+cites (the canon note is the owner's word on what holds in the sequel, so a
+flag resting on lore it overrides is not a real problem). A line the canon
+note makes false stays flagged even then. Narrow questions also keep the verdict format trivial (`FLAG n:
+WORD` rows in a fenced block), which a small model writes reliably; the parser
+reads only those rows, inside the reply's blocks, because loose prose read as a
+verdict could drop a true flag and the rules' own example row quoted around
+them is not a verdict, and the example row names
+the verdict that keeps a flag for the same reason.
+
+Order: hunt, then verification, then canon. Verification runs over the hunt's
+flags too, so a second run's false flags get the same reading as the first's.
+The canon pass is last and only with a canon note, over whatever is left.
+
+What a pass may do: drop, never add or rewrite. Verification drops a flag the
+model finds consistent with its note, shown in full (with no cited note
+shown in full the request is not made and the card says the flags were not
+read again), the canon pass drops a flag the canon note covers or whose lore
+it overrides, and the hunt adds a flag only on a line not yet listed (a line is
+listed once). A pass that gives no verdict, or whose request fails, drops
+nothing and the card says so (`notesUnchecked`, `canonUnchecked`,
+`huntFailed`), on the rule from decision 22: a flag shown is read and ignored,
+a true flag dropped is lost. Every drop is counted on the card, so a check
+that lost flags to a pass does not read as a check that found less.
+
+Cost: a check is now two to four model requests instead of one (the first
+check and the hunt, then verification and the canon pass when there are flags
+for them), plus any tool rounds in the first check and the hunt,
+about three times the first turn on a local model, and the hunt runs on a
+clean first check too, since a miss is most likely exactly then. The passes'
+tokens and requests land on the reply so the usage line is honest about it.
+The owner accepted the time for the coverage.
+
+What stays out of the conversation: the passes are internal to one reply.
+Their messages are never stored, the hunt's tool rounds are not stored as tool
+messages (an orphan tool result would break the replay to another provider),
+and the notes the hunt read are recorded on the reply's `sources` so the
+"Read for this check" list is complete. The passes' reasoning is appended to
+the reply's thinking, so the owner can read why a flag went.
+
+Measured on qwen3:8b with the same lab as decision 22, five runs each, the
+shipped code against the branch base (figures also in the PR that introduced
+the passes and in the README). On the planted scene the passes found 16 of 20
+against 13 (per run 4, 3, 2, 4, 3 against 4, 1, 4, 2, 2), with no false flags
+either way; the hunt added 1 and verification dropped 2 true flags, both the
+Varrow plant citing Kael's note, which has no year. The clean scene drew 2
+false flags in 2 of 5 runs against 3 in 2 of 5; verification dropped 8 of the
+10 flags the two checks raised, and the two that survived ("He died in the
+mine" and "My father would have hated this", both against Oren's note) are
+consistent only through The Collapse note, which the flags did not cite. On a
+short scene with no canon note the hunt added 3 and verification dropped 3,
+one of them "You were born in Frosthaven" read as consistent with "grew up in
+Ashfall", for 8 of 15 real contradictions against 9: the price of a reader
+with only the cited note. With the owner-worded sister canon, the agreeing
+line reached the card in 0 of 5 runs both ways (the first check flagged it
+once and verification dropped it against Kael's note), and the other plants
+were found 10 of 15 against 7. With the Frosthaven canon, an agreeing line
+reached the card in 0 of 5 runs against 4 of 5: verification dropped two such
+flags, which cited the canon note for a claim the line agrees with, and the
+canon pass dropped two that cited Kael's note; the real Council contradiction
+was caught 2 of 5 both ways, before citing the canon note's birthplace claim
+and now citing Kael's note, both times found by the hunt. With the scene
+reversed so its lines contradict the canon note, the canon pass dropped none
+of the six flags that reached it, and the lines were caught 6 of 10 both ways.
+Median check time went from 16 to 93 seconds to 59 to 214 on these scenes,
+since a check is two to four requests and verification reads whole notes; no
+run of the 30 took over 5 minutes, though an earlier measurement saw the model
+think in circles on the canon-versus-lore tension for 98 minutes and give no
+list. Pass verdicts are read only from `FLAG n: WORD` rows inside the fenced
+block, so a reply that restates the format or gives no block changes nothing.
+Two earlier measurements were discarded for lab faults: one where the lab
+could not resolve a flag's cite of the canon note, and one where it could not
+hand the canon note to the verification pass; Obsidian's vault does both.

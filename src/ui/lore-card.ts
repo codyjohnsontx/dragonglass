@@ -82,7 +82,7 @@ export function liveProposal(issue: LoreIssue, proposals: Readonly<Record<string
 /** The line a check with nothing to list shows, claiming only what it covered; null with issues, or when nothing was checked. */
 export function cleanMessage(check: LoreCheckRecord): string | null {
 	if (check.issues.length > 0 || check.readNoLore) return null;
-	if (check.leftOut) return 'No contradictions that could be verified.';
+	if (check.leftOut || check.huntFailed || check.passesStopped) return 'No contradictions that could be verified.';
 	return check.shown || check.canonShown || check.loreCut ? "No contradictions in what fit in the model's context." : 'No contradictions with the vault.';
 }
 
@@ -92,6 +92,14 @@ export function loreNotes(check: LoreCheckRecord): string[] {
 	if (check.readNoLore) notes.push('The model read no lore notes, so nothing was checked. Run the check again.');
 	if (check.shown) notes.push(`Only the first ${percentShown(check.shown)}% fit in the model's context. Select the rest to check it.`);
 	if (check.canonShown) notes.push(`Only the first ${percentShown(check.canonShown)}% of the sequel canon note fit in the model's context, so a change further down can still be flagged.`);
+	if (check.passesStopped) notes.push('Stopped before the later checks were done, so a flag can still be false or a contradiction missed.');
+	if (check.huntFailed) notes.push('The second check gave no list, so a contradiction the first missed can still be missed.');
+	const reread = check.notesDropped ?? 0;
+	if (reread > 0) notes.push(`${reread} ${reread === 1 ? 'flag was' : 'flags were'} dropped: read again, the note cited does not contradict the line.`);
+	if (check.notesUnchecked) notes.push('The flags were not read again against their notes, as the model gave no verdict or the notes did not fit, so a false flag can still be listed.');
+	const dropped = check.canonDropped ?? 0;
+	if (dropped > 0) notes.push(`${dropped} ${dropped === 1 ? 'flag was' : 'flags were'} dropped: the sequel canon note covers ${dropped === 1 ? 'that line or overrides the lore it was' : 'those lines or overrides the lore they were'} checked against.`);
+	if (check.canonUnchecked) notes.push('The flags were not tested against the sequel canon note, as the model gave no verdict, so a line it covers can still be listed.');
 	const cut = check.loreCut ?? 0;
 	if (cut > 0) notes.push(`${cut} ${cut === 1 ? 'note' : 'notes'} the script names did not fit in the model's context in full, so a contradiction with ${cut === 1 ? 'it' : 'them'} can be missed.`);
 	const left = check.leftOut ?? 0;

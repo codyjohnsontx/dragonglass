@@ -31,6 +31,8 @@ export type RunEvent =
 	| { type: 'tools_disabled'; reason: string }
 	/** A provider warning about this turn, such as a prompt cut to fit the context window. */
 	| { type: 'warning'; message: string }
+	/** What is happening between model turns, for the live status line: core sends it as each of a lore check's later passes starts. */
+	| { type: 'status'; message: string }
 	| { type: 'error'; error: ProviderError };
 
 export interface RunOptions {

@@ -84,13 +84,22 @@ without redesigning the provider or tool architecture.
   lore for drafting and for the check; a line recorded through Intentional is
   not flagged again, while canon in the owner's own words is not guaranteed
   to hold (decision 22).
+- **Lore check passes.** After the first check, a second full check adds the
+  flags it finds on other lines, every flag is read again against the note it
+  cites and dropped when the note does not contradict the line, and, with a
+  sequel canon note present, each flag is tested against the note and dropped
+  when the note covers the line or overrides the lore the flag cites. Each
+  drop is counted on the card, a pass with no verdict drops nothing and says
+  so, and the passes' cost shows in the usage line (decision 23).
 
 ## Next
 
-1. **Sequel canon second pass**: test each lore flag and each draft against
-   the sequel canon note before it reaches the card, so canon in the owner's
-   own words holds (decision 22), and decide whether to withhold write tools
-   on draft requests.
+1. **Recognise draft requests**: withhold the write tools on a send that asks
+   for a scene draft and names no note, as a revision after a draft already
+   does (`followsDraft`), since a small model with a canon note present
+   proposes note edits beside or instead of the draft (decision 22). Needs
+   code that recognises a draft request, and tests over the phrasings the
+   owner uses.
 2. **Writing assistant, build 3: brainstorm cards**: 3 to 5 short pitch
    cards for a beat before drafting, each with a "draft this" button, and a
    way to combine pitches ("combine 2 and 4"). Punch-up and reader notes come

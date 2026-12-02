@@ -1,6 +1,6 @@
 import { App, Plugin } from 'obsidian';
 import { autoReadBudget, buildSystemPrompt, ContextItem, fitLoreNotes, formatContextBlock, noteTokenBudget, shownChars, toProviderMessages, userMessage, vaultMap } from './agent/context';
-import { RunEvent, runAgent } from './agent/runtime';
+import { RunEvent, runAgent, RunOptions } from './agent/runtime';
 import { ToolRegistry } from './agent/tools';
 import { Conversation, deriveTitle, StoredMessage } from './persistence/conversation';
 import { ConversationStore } from './persistence/store';
@@ -16,7 +16,7 @@ import { createWebTools, DEFAULT_MAX_PAGE_CHARS, nextWebNumber, WebSearchApprove
 import { researchNoteFor } from './web/research-note';
 import { parsePreferredSites, TavilySearch } from './web/search';
 import { draftingForSend, followsDraft, parseDraft, proposeDraftInsert, revisionReminder, threadForDraft } from './agent/drafting';
-import { canonContext, canonNotePath, groundLoreCheck, isLoreNote, loreForScript, LoreCheckRecord, LoreIssue, loreCheckRequest, parseLoreBlock, proposeCanonEntry, proposeLoreFix, RawIssue, shownPaths } from './agent/lore-check';
+import { canonContext, canonNotePath, groundLoreCheck, isLoreNote, loreForScript, LoreCheckRecord, LoreIssue, loreCheckRequest, parseLoreBlock, proposeCanonEntry, proposeLoreFix, RawIssue, runSecondPasses, shownPaths, sumUsage } from './agent/lore-check';
 import { ObsidianVaultPort } from './vault/obsidian-port';
 import type { ActiveContext } from './vault/port';
 import { baseName, normalizeVaultPath } from './vault/paths';
@@ -205,7 +205,7 @@ export class DragonglassCore {
 		const webSources = conv.messages.some((m) => m.sources?.some((src) => src.kind === 'web'));
 
 		let current: StoredMessage | null = null;
-		const events = runAgent({
+		const run: Omit<RunOptions, 'onMessages'> = {
 			provider,
 			model,
 			system: (toolsEnabled) => buildSystemPrompt({ toolsEnabled, maxCharsPerNote: this.settings.maxCharsPerNote, vault: map, webSearch, webSources, drafting, loreCheck: lore?.scriptPath, canon: canon ? canon.label : undefined }),
@@ -219,7 +219,8 @@ export class DragonglassCore {
 			conversationId: conv.id,
 			signal: opts.signal,
 			maxIterations: this.settings.maxToolIterations,
-		});
+		};
+		const events = runAgent(run);
 		for await (const ev of events) {
 			switch (ev.type) {
 				case 'assistant_start':
@@ -242,7 +243,11 @@ export class DragonglassCore {
 						const draft = parseDraft(ev.content);
 						if (draft) current.draft = { thread: threadForDraft(conv.messages, draft.fresh, newId), text: draft.text };
 						const issues = lore && ev.toolCalls.length === 0 ? parseLoreBlock(ev.content) : null;
-						if (lore && issues) current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
+						if (lore && issues) {
+							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
+							if (opts.signal.aborted) current.loreCheck.passesStopped = true;
+							else await this.lorePasses(conv, current, current.loreCheck, issues, lore, context, canon, userMsg.id, noteTokens, run, opts);
+						}
 					}
 					this.store.touch(conv);
 					break;
@@ -297,24 +302,26 @@ export class DragonglassCore {
 		this.store.touch(conv);
 	}
 
+	/** What a lore check's records are grounded against: the script text shown to the model, and a grounding over the paths a check saw. */
+	private loreGround(lore: NonNullable<SendOptions['loreCheck']>, context: ContextItem[], canon: ContextItem | null, noteTokens: number | undefined) {
+		const [script] = context;
+		const sent = shownChars(context, this.settings.maxCharsPerNote, noteTokens);
+		const chars = sent[0] ?? 0;
+		const notes = { scriptPath: lore.scriptPath, scriptFolder: this.scriptFolder() };
+		const scope = (script?.content ?? '').slice(0, chars);
+		const ground = (raw: readonly RawIssue[], shown: ReadonlySet<string>) => groundLoreCheck(raw, { ...notes, scope, canonText: canon?.content ?? null, resolve: lore.resolve, shown, newId });
+		return { scope, chars, sent, notes, ground };
+	}
+
 	/** Check a lore check reply against the script and what the turn showed the model. */
 	private loreResult(conv: Conversation, userId: string, lore: NonNullable<SendOptions['loreCheck']>, context: ContextItem[], canon: ContextItem | null, named: number, raw: RawIssue[], noteTokens: number | undefined): LoreCheckRecord {
 		const [script] = context;
 		const shown = shownPaths(conv.messages, userId);
-		const sent = shownChars(context, this.settings.maxCharsPerNote, noteTokens);
-		const chars = sent[0] ?? 0;
+		const { chars, sent, notes, ground } = this.loreGround(lore, context, canon, noteTokens);
 		const total = script?.content.length ?? 0;
 		const canonChars = canon ? (sent[context.indexOf(canon)] ?? 0) : 0;
 		const loreCut = named - context.filter((item, i) => item.kind === 'lore' && sent[i] === item.content.length).length;
-		const notes = { scriptPath: lore.scriptPath, scriptFolder: this.scriptFolder() };
-		const grounded = groundLoreCheck(raw, {
-			...notes,
-			scope: (script?.content ?? '').slice(0, chars),
-			canonText: canon?.content ?? null,
-			resolve: lore.resolve,
-			shown,
-			newId,
-		});
+		const grounded = ground(raw, shown);
 		const readLore = grounded.issues.length > 0 || [...shown].some((p) => p !== this.canonNote() && isLoreNote(p, notes));
 		return {
 			scriptPath: lore.scriptPath,
@@ -324,6 +331,46 @@ export class DragonglassCore {
 			...(canon && canonChars < canon.content.length ? { canonShown: { chars: canonChars, of: canon.content.length } } : {}),
 			...(loreCut > 0 ? { loreCut } : {}),
 		};
+	}
+
+	/**
+	 * The passes after a lore check's first turn (`runSecondPasses`): a second
+	 * check merged in, every flag read again against its note, then the canon
+	 * pass. They run before the reply's `assistant_end` reaches the view, so
+	 * the card shows the final list, and the view hears a status line and the
+	 * reasoning meanwhile. Their reasoning, tokens and the notes the hunt read
+	 * land on the reply; nothing of them joins the conversation the model
+	 * sees next time.
+	 */
+	private async lorePasses(conv: Conversation, message: StoredMessage, check: LoreCheckRecord, firstRaw: RawIssue[], lore: NonNullable<SendOptions['loreCheck']>, context: ContextItem[], canon: ContextItem | null, userId: string, noteTokens: number | undefined, run: Omit<RunOptions, 'onMessages'>, opts: SendOptions): Promise<void> {
+		const { scope, notes, ground } = this.loreGround(lore, context, canon, noteTokens);
+		const outcome = await runSecondPasses(check, {
+			provider: run.provider,
+			model: run.model,
+			hunt: () => runAgent(run),
+			firstRaw,
+			ground,
+			contextPaths: new Set(context.flatMap((item) => (item.path ? [item.path] : []))),
+			readNote: (path) => this.vault.readNote(path),
+			scope,
+			scriptPath: lore.scriptPath,
+			canon,
+			maxCharsPerNote: this.settings.maxCharsPerNote,
+			noteTokens,
+			signal: opts.signal,
+			onEvent: opts.onEvent,
+		});
+		const { huntSources, thinking, usage, ...record } = outcome;
+		delete check.leftOut;
+		Object.assign(check, record);
+		if (huntSources.length > 0) message.sources = huntSources;
+		// The reply's sources are the hunt's reads, so the turn's shown paths now cover both checks.
+		const seen = shownPaths(conv.messages, userId);
+		if (check.issues.length > 0 || [...seen].some((p) => p !== this.canonNote() && isLoreNote(p, notes))) delete check.readNoLore;
+		else check.readNoLore = true;
+		if (thinking) message.thinking = [message.thinking, thinking].filter(Boolean).join('\n\n');
+		if (usage) message.usage = sumUsage(message.usage, usage);
+		if (opts.signal.aborted) message.interrupted = true;
 	}
 
 	/**

@@ -374,16 +374,30 @@ says how many it left out. It also says when a script was too long to fit in
 the model's context, so you can select the rest and check that. The notes used
 are listed under **Read for this check**.
 
+A check is more than one model turn. After the first, Dragonglass runs the
+same check again and adds anything the second finds on other lines; then it
+puts every flag back to the model beside the note it cites and drops the flags
+the model finds consistent with the note; and when a sequel canon note exists it
+asks which flags the note covers, either by saying what the line says or by
+overriding the lore the flag cites, and drops those. A flag whose note did not
+fit in full is never dropped by the second reading. The card says what each
+pass dropped, and when a pass gave no answer (then nothing is dropped). The status
+line under the reply names the pass that is running. A check therefore takes
+two to four model requests (the first check and the hunt, then verification
+and the canon pass when there are flags for them), plus any tool rounds,
+roughly three times the first turn on a local model; the usage line counts them.
+
 The **sequel canon note** (`Sequel canon.md` unless you change it under
 Settings → Writing) records deliberate changes to the original lore. Write it
 yourself or let Intentional add to it. It goes with every message and the model
 is told it overrides the other notes for drafting and for the lore check. A line
 added through Intentional is reliable: it is never flagged again. A change in
-your own words depends on the model taking it in, so a check can still flag a
-line that agrees with it, and how often depends on the case. A draft is not
-guaranteed to follow the canon note either, and with one present a small model
-often proposes edits to your notes alongside or instead of the draft; nothing
-changes unless you approve one (figures under "What works").
+your own words is put to the model once more for every flag a check finds, and
+a flag on a line the note covers, or resting on lore it overrides, is dropped;
+how often that holds depends on
+the model (figures under "What works"). A draft is not guaranteed to follow
+the canon note, and with one present a small model often proposes edits to your
+notes alongside or instead of the draft; nothing changes unless you approve one.
 
 ## What works
 
@@ -438,15 +452,28 @@ except the folder, move, property and section changes, which have run only
 with the scripted model, for drafting only a draft, a revision and Insert at
 the cursor, and for the lore check a check, Fix it, Intentional and a
 re-check).
-The lore check's reliability on a laptop with qwen3:8b, on one test scene with
-four planted contradictions, five runs: it found 11 of the 20, per run 3, 2, 3,
-3 and 0, at about 76 seconds a check. On a scene with nothing wrong it flagged 4
-lines in 3 of 5 runs, so read each claim against its note before acting on it.
-A line recorded through Intentional is reliable: it was flagged in 0 of 3
-re-checks. A canon change in the owner's words depends on the case: a sister the
-lore does not have was flagged in 0 of 5 runs, while a changed birthplace still
-had an agreeing line flagged in 3 of 5 runs, against 4 of 5 with no canon note.
-Use Intentional on a false flag: a line it records is never flagged again.
+The lore check's reliability on a laptop with qwen3:8b, measured on the
+shipped code with the passes against the same build without them, on one test
+scene with four planted contradictions and a clean scene, five runs each: the
+passes found 16 of the 20 plants against 13 (per run 4, 3, 2, 4, 3 against 4,
+1, 4, 2, 2), with no false flags on that scene either way; the clean scene
+drew 2 false flags in 2 of 5 runs against 3 in 2 of 5, with verification
+dropping 8 of the 10 flags the two checks raised there, so still read each
+claim against its note before acting on it. Verification drops a true flag
+whose cited note does not itself state the contradiction: twice on that scene
+(the Varrow plant, whose year is in a note the flag did not cite), and three
+times on a short scene without a canon note, which stayed at 8 of 15 real
+contradictions against 9. A line recorded through Intentional is reliable: it
+is dropped in code. A canon change in the owner's words: with the sister the
+lore does not have, the agreeing line reached the card in 0 of 5 runs both
+ways (once flagged, then dropped by verification) and the other plants were
+found 10 times of 15 against 7; with a changed birthplace, an agreeing line
+reached the card in 0 of 5 runs against 4 of 5, and the canon pass dropped
+none of the six flags on lines that contradict the canon note. The cost is
+time: a check is two to four model requests plus any tool rounds, and the
+median check took 59 to 214 seconds against 16 to 93, with no run over 5
+minutes in these 30. Use
+Intentional on a false flag: a line it records is never flagged again.
 Drafting with the canon note is not verified to follow it. Asked for a short
 scene where Kael names his birthplace, with the canon note moving it to
 Frosthaven and the script's own mentions changed to Ashfall so Frosthaven could

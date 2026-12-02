@@ -30,7 +30,13 @@
  *   revise <instruction>                   -> a full rewrite of the scene in a new ```draft block, no tools
  *   check the lore of <note>               -> read_note on Characters/Kael.md, then a ```lore block flagging whichever
  *                                             lines of Script/Scene 13.md (e2e vault) are in the message's context,
- *                                             with one more flag that cites a note that does not exist
+ *                                             with one more flag that cites a note that does not exist (the second
+ *                                             check of a lore check sends the same message and gets the same reply)
+ *   read these lore flags against the notes they cite
+ *                                          -> a ```verify block: CONTRADICTS for every flag listed
+ *   test these lore flags against the sequel canon note
+ *                                          -> a ```canon block: COVERED for each flag whose line names Frosthaven
+ *                                             when the canon note in the message does too, SILENT otherwise
  *   bad tool                               -> calls a tool that does not exist
  *   bad args                               -> read_note with missing arguments
  *   loop                                   -> keeps calling list_files forever (iteration cap test)
@@ -375,6 +381,12 @@ function plan(messages, toolsAvailable) {
 		if (!noTools && stage === 0) return { tool: { name: 'read_note', args: { path: 'Characters/Kael.md' } } };
 		return { text: loreReply(user) };
 	}
+	// A lore check's later passes open with their request and end with the format they want, so they are told by their first line.
+	if (/^read these lore flags against the notes they cite/i.test(user)) return { text: verdictReply(user, 'verify', () => 'CONTRADICTS') };
+	if (/^test these lore flags against the sequel canon note/i.test(user)) {
+		const canon = /<<<canon[^>]*>>>([\s\S]*?)<<<end canon>>>/.exec(user)?.[1] ?? '';
+		return { text: verdictReply(user, 'canon', (line) => (/Frosthaven/.test(canon) && /Frosthaven/.test(line) ? 'COVERED' : 'SILENT')) };
+	}
 	if ((m = /^cite\s+(.+)/i.exec(text))) {
 		if (noTools) return { text: `I cannot search without tools.` };
 		if (stage === 0) return { tool: { name: 'search_notes', args: { query: m[1] } } };
@@ -418,6 +430,12 @@ function loreReply(context) {
 	];
 	const records = flags.filter(([line]) => context.includes(line)).map(([line, says, note, fix]) => `LINE: ${line}\nVAULT: ${says}\nNOTE: ${note}\nFIX: ${fix}`);
 	return `\`\`\`lore\n${records.join('\n\n')}\n\`\`\``;
+}
+
+/** One verdict row per FLAG in a lore pass's message, `verdict` deciding from the flag's LINE, in the block the pass asks for. */
+function verdictReply(message, fence, verdict) {
+	const rows = [...message.matchAll(/^FLAG (\d+)\nLINE: (.*)$/gm)].map(([, n, line]) => `FLAG ${n}: ${verdict(line)}`);
+	return `\`\`\`${fence}\n${rows.join('\n')}\n\`\`\``;
 }
 
 /**

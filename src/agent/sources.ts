@@ -153,18 +153,21 @@ export function sanitizeSources(raw: unknown): Source[] {
  * A note counts as read when a tool result earlier in the conversation, up to
  * the end of this turn, showed its text (tool results are replayed every
  * turn), or when this turn's attached context did (attached context is sent
- * with its own turn only); a note sent only as a selection counts as an
- * excerpt. Links to notes the turn proposed changes to are left out. Web
- * numbers run across the conversation, as the web tools number them, so a
- * turn may cite a page an earlier turn's search found (its result is
- * replayed); a number no result gave so far is unverified.
+ * with its own turn only), or when this turn's lore check's second check
+ * read it (its tool rounds are not stored, so they count for that turn only);
+ * a note sent only as a selection counts as an excerpt. Links to notes the
+ * turn proposed changes to are left out. Web numbers run across the
+ * conversation, as the web tools number them, so a turn may cite a page an
+ * earlier turn's search found (its result is replayed); a number no result
+ * gave so far is unverified.
  * A turn whose user message has no sources record predates source markers
  * and gets no list; after one, a cited note the record does not show as read
  * is unchecked rather than unread, since the unrecorded turn may have shown it.
  * A turn that ends in a draft citing no note, or in a lore check (whose citations
  * are in its block), lists the notes this turn's tool results showed, in the
  * order shown, minus notes the turn proposed changing, each with the status
- * the same rules give a cited note; a lore check adds the notes sent with it.
+ * the same rules give a cited note; a lore check adds the notes sent with it
+ * and the notes its reply records as read by its second check.
  */
 export function answerSources(
 	messages: StoredMessage[],
@@ -181,6 +184,7 @@ export function answerSources(
 	while (i < messages.length) {
 		const turnContext = new Map<string, 'full' | 'excerpt'>();
 		const turnTools = new Set<string>();
+		const turnChecked = new Map<string, 'full' | 'excerpt'>();
 		const proposed = new Set<string>();
 		const assistants: StoredMessage[] = [];
 		const user = messages[i]?.role === 'user' ? messages[i]! : null;
@@ -195,6 +199,14 @@ export function answerSources(
 		for (; i < messages.length && messages[i]!.role !== 'user'; i++) {
 			const m = messages[i]!;
 			if (m.role === 'assistant') assistants.push(m);
+			if (m.role === 'assistant' && m.loreCheck) {
+				for (const s of sanitizeSources(m.sources)) {
+					if (s.kind !== 'vault') continue;
+					if (turnChecked.get(s.path) !== 'full') turnChecked.set(s.path, s.seen);
+					turnTools.add(s.path);
+				}
+				continue;
+			}
 			if (m.role !== 'tool') continue;
 			const proposal = m.proposalId ? proposals[m.proposalId] : undefined;
 			if (proposal) touchedPaths(proposal).forEach((path) => proposed.add(path));
@@ -214,7 +226,7 @@ export function answerSources(
 		for (const a of assistants) webByMessage.set(a.id, web);
 		if (!turnRecorded) continue;
 		const status = (path: string): VaultCitationStatus => {
-			const sent = turnContext.get(path);
+			const sent = turnContext.get(path) === 'full' ? 'full' : (turnChecked.get(path) ?? turnContext.get(path));
 			const shown = seenEver.get(path);
 			if (sent === 'full' || shown === 'full') return 'read';
 			if (!historyRecorded) return 'unchecked';
@@ -225,8 +237,8 @@ export function answerSources(
 		const check = assistants.find((a) => a.loreCheck)?.loreCheck;
 		if (check) list.vault = [];
 		if (list.vault.length === 0 && readFor) {
-			// A lore check is also sent the notes the script names; everything sent but the script itself counts.
-			const read = check ? [...[...turnContext.keys()].filter((p) => p !== check.scriptPath), ...turnTools] : [...turnTools];
+			// A lore check is also sent the notes the script names; everything sent or read but the script itself counts.
+			const read = check ? [...turnContext.keys(), ...turnTools].filter((p) => p !== check.scriptPath) : [...turnTools];
 			for (const shown of new Set(read)) {
 				if (proposed.has(shown)) continue;
 				const path = resolve(shown);
