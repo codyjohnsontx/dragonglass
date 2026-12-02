@@ -374,12 +374,13 @@ const DRAFT_ASK = /(?:^|[.!?;:]\s+|\b(?:please|can you|could you|would you|will 
 const WRITE_VERB = /\b(?:write|compose|sketch|script)\b/;
 const SCENE_WORD = /\b(?:scenes?|dialogue|beats?|exchanges?|monologues?|lines?|conversations?|moments?|confrontations?|cold open)\b/;
 /** Words that ask for a change to the vault or to text already there, which keep the write tools. */
-const VAULT_CHANGE = /\b(?:edit|update|create|save|add|append|insert|put|move|rename|delete|remove|replace|fix|rewrite|revise|change)\b/;
+const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|creat(?:e|es|ed|ing)|sav(?:e|es|ed|ing)|add(?:s|ed|ing|itions?)?|append(?:s|ed|ing)?|insert(?:s|ed|ing)?|put(?:s|ting)?|mov(?:e|es|ed|ing)|renam(?:e|es|ed|ing)|delet(?:e|es|ed|ing)|remov(?:e|es|ed|ing)|replac(?:e|es|ed|ing)|fix(?:es|ed|ing)?|rewrit(?:e|es|ing|ten)|rewrote|revis(?:e|es|ed|ing|ions?)|chang(?:e|es|ed|ing))\b/;
 
 /**
  * A first draft request: a send that asks for scene text ("draft ...", or
- * "write" with a scene, dialogue, beat or the like), names no note and asks
- * for no change, with a script note open or attached (`drafting.scriptNote`).
+ * "write" with a scene, dialogue, beat or the like), names no note nor notes
+ * and asks for no change, with a script note open or attached
+ * (`drafting.scriptNote`).
  * `core` holds back the write tools for it, as for a revision
  * (`followsDraft`): with a sequel canon note present, small models proposed
  * note edits beside or instead of the draft (decision 24). A heuristic on
@@ -389,7 +390,7 @@ const VAULT_CHANGE = /\b(?:edit|update|create|save|add|append|insert|put|move|re
 export function asksForDraft(text: string, drafting: DraftingOptions): boolean {
 	if (!drafting.scriptNote || namesNote(text, drafting.scriptNote)) return false;
 	const lower = text.toLowerCase();
-	if (VAULT_CHANGE.test(lower)) return false;
+	if (/\bnotes\b/.test(lower) || VAULT_CHANGE.test(lower)) return false;
 	return DRAFT_ASK.test(lower.trim()) || (WRITE_VERB.test(lower) && SCENE_WORD.test(lower));
 }
 

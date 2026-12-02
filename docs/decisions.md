@@ -828,9 +828,9 @@ draft request when a script note is open or attached (`draftingForSend`), it
 asks for scene text ("draft ..." as an ask, "a rough draft", or write,
 compose or sketch with scene, dialogue, beat, exchange, lines and the like),
 it names no note in the sense `followsDraft` uses (a [[link]], a `.md` path,
-the word note or the open note's title), and it asks for no change ("add",
-"insert", "put", "update", "create", "rewrite", "revise", "fix" and the
-like). Misses keep today's tools, so the word lists lean toward missing: a
+the word note or the open note's title) nor says notes, and it asks for no
+change ("add", "insert", "put", "update", "create", "rewrite", "revise",
+"fix" and the like, in any form: "changes", "edits", "additions", "edited"). Misses keep today's tools, so the word lists lean toward missing: a
 request that also wants a note changed says so in words the lists catch and
 keeps its tools. A false positive costs that one send its write tools, while
 the draft still arrives and Insert puts it in the note through the review.

@@ -281,6 +281,12 @@ describe('drafting rules in the system prompt', () => {
 			'Write a scene note for the gate.',
 			'Update the Kael note with his birthplace.',
 			'Create a note about Frosthaven.',
+			'Draft the gate scene and propose any lore changes it needs.',
+			'Draft a scene, then make notes for the two new places.',
+			'Write the scene where Kael is exiled; it needs edits to his backstory.',
+			'Draft a scene that fixes the timeline, with updates to the lore.',
+			'Draft the exchange plus additions for the Council page.',
+			'Write a scene once the Ashfall page is edited.',
 		])
 			expect(asks(text), text).toBe(false);
 		// Ordinary chat.
