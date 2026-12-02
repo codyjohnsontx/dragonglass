@@ -816,7 +816,8 @@ export class ChatView extends ItemView {
 		this.attachments = [];
 		// Shown as sent from the click; settled once the send has run.
 		const prior = this.sentSelection;
-		this.sentSelection = chosenSelection(choice) ?? prior;
+		const marked = chosenSelection(choice) ?? prior;
+		this.sentSelection = marked;
 		await this.runTurn(conv, async (signal, onEvent) => {
 			const before = conv.messages.length;
 			try {
@@ -830,7 +831,7 @@ export class ChatView extends ItemView {
 					approveWebSearch: (req, approvalSignal) => this.askWebSearch(conv, req, approvalSignal),
 				});
 			} finally {
-				this.sentSelection = sentSelectionAfter(prior, choice, conv.messages.slice(before));
+				if (this.sentSelection === marked) this.sentSelection = sentSelectionAfter(prior, choice, conv.messages.slice(before));
 			}
 		});
 	}
