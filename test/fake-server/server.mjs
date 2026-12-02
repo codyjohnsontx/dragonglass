@@ -24,6 +24,9 @@
  *   draft <subject>                        -> search_notes, then a reply with a Fountain scene in a ```draft block
  *                                             citing [[Kael]] and [[Ashfall]] (e2e vault lore notes)
  *   draft new <subject>                    -> the same, opening the block with ```draft new (a different scene)
+ *   draft linked <subject>                 -> no tools; the scene breaks the rules with [[links]] in its dialogue
+ *                                             (Kael, Ashfall, Mira with an alias, a missing Ghost note) beside a
+ *                                             Fountain [[note]]
  *   revise <instruction>                   -> a full rewrite of the scene in a new ```draft block, no tools
  *   check the lore of <note>               -> read_note on Characters/Kael.md, then a ```lore block flagging whichever
  *                                             lines of Script/Scene 13.md (e2e vault) are in the message's context,
@@ -361,6 +364,7 @@ function plan(messages, toolsAvailable) {
 			text: `Kael is the exiled captain of the Ember Guard and distrusts the Council [web ${n}]. Ashfall's history is long [web ${n + 1}].\n\nI'd suggest leaning on his distrust in the scene.`,
 		};
 	}
+	if ((m = /^draft\s+linked\s+(.+)/i.exec(text))) return { text: draftReply('draft', m[1], null, true) };
 	if ((m = /^draft\s+(new\s+)?(.+)/i.exec(text))) {
 		const [, fresh, subject] = m;
 		if (!noTools && stage === 0) return { tool: { name: 'search_notes', args: { query: subject } } };
@@ -416,21 +420,25 @@ function loreReply(context) {
 	return `\`\`\`lore\n${records.join('\n\n')}\n\`\`\``;
 }
 
-/** A short Fountain scene, shaped by the lore notes, as the draft rules ask: lore cited outside the block, the scene alone inside. */
-function draftReply(fence, subject, revision) {
+/**
+ * A short Fountain scene, shaped by the lore notes, as the draft rules ask: lore cited outside the block, the scene alone inside.
+ * `linked` breaks the rules the way real models sometimes do, with [[links]] in the dialogue, beside a Fountain note.
+ */
+function draftReply(fence, subject, revision, linked = false) {
 	const scene = [
 		'INT. ASHFALL WATCHTOWER - NIGHT',
 		'',
 		'Wind drives ash across the parapet. KAEL, 40s, scarred, keeps his back to the door.',
 		'',
 		'MIRA enters, hood up, scouts\' sigil on her shoulder.',
+		...(linked ? ['', '[[Kael should sound tired here]]'] : []),
 		'',
 		'MIRA',
-		'You came.',
+		linked ? 'You came back to [[Ashfall]], [[Kael]].' : 'You came.',
 		'',
 		'KAEL',
 		revision ? `(${revision})` : '(not turning)',
-		'The Council sent you. Say it.',
+		linked ? 'The Council sent [[Characters/Mira|you]]. Say it, or ask the [[Ghost note]].' : 'The Council sent you. Say it.',
 		'',
 		'MIRA',
 		'They did. I came anyway.',
