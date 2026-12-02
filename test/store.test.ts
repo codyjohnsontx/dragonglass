@@ -84,11 +84,15 @@ describe('usageByTurn', () => {
 			{ id: 'a3', role: 'assistant', content: '', createdAt: 6, error: 'boom' },
 			{ id: 'u3', role: 'user', content: 'again', createdAt: 7 },
 			{ id: 'a4', role: 'assistant', content: 'ok', createdAt: 8, model: 'other', usage: { inputTokens: 10, outputTokens: 2 } },
+			{ id: 'u4', role: 'user', content: 'check', createdAt: 9 },
+			// A lore check's reply carries the tokens and the count of the requests its later passes made.
+			{ id: 'a5', role: 'assistant', content: '```lore\n```', createdAt: 10, model: 'other', usage: { inputTokens: 40, outputTokens: 4 }, loreCheck: { scriptPath: 's.md', issues: [], requests: 3 } },
 		];
 		const usage = usageByTurn(msgs);
-		expect([...usage.keys()]).toEqual(['a2', 'a4']);
+		expect([...usage.keys()]).toEqual(['a2', 'a4', 'a5']);
 		expect(usage.get('a2')).toEqual({ inputTokens: 2600, outputTokens: 550, reasoningTokens: 400, requests: 2, model: 'qwen3:8b' });
 		expect(usage.get('a4')).toEqual({ inputTokens: 10, outputTokens: 2, reasoningTokens: 0, requests: 1, model: 'other' });
+		expect(usage.get('a5')?.requests).toBe(4);
 	});
 });
 

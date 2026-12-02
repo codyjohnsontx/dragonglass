@@ -92,7 +92,7 @@ export function newConversation(id: string, now: number): Conversation {
 
 /** Token usage of one user turn: every model request it took, added up. */
 export interface TurnUsage extends Usage {
-	/** Model requests in the turn: one plus one per tool round. */
+	/** Model requests in the turn: one plus one per tool round, and those a lore check's later passes made. */
 	requests: number;
 	model?: string;
 }
@@ -116,7 +116,7 @@ export function usageByTurn(messages: StoredMessage[]): Map<string, TurnUsage> {
 		if (m.role === 'user') close();
 		if (m.role !== 'assistant') continue;
 		turn ??= { inputTokens: 0, outputTokens: 0, reasoningTokens: 0, requests: 0 };
-		turn.requests++;
+		turn.requests += 1 + (m.loreCheck?.requests ?? 0);
 		turn.inputTokens = (turn.inputTokens ?? 0) + (m.usage?.inputTokens ?? 0);
 		turn.outputTokens = (turn.outputTokens ?? 0) + (m.usage?.outputTokens ?? 0);
 		turn.reasoningTokens = (turn.reasoningTokens ?? 0) + (m.usage?.reasoningTokens ?? 0);
@@ -233,6 +233,12 @@ function sanitizeLoreCheck(m: StoredMessage): StoredMessage {
 			...(typeof r['leftOut'] === 'number' ? { leftOut: r['leftOut'] } : {}),
 			...(shown ? { shown } : {}),
 			...(canonShown ? { canonShown } : {}),
+			...(r['huntFailed'] === true ? { huntFailed: true as const } : {}),
+			...(typeof r['notesDropped'] === 'number' ? { notesDropped: r['notesDropped'] } : {}),
+			...(r['notesUnchecked'] === true ? { notesUnchecked: true as const } : {}),
+			...(typeof r['canonDropped'] === 'number' ? { canonDropped: r['canonDropped'] } : {}),
+			...(r['canonUnchecked'] === true ? { canonUnchecked: true as const } : {}),
+			...(typeof r['requests'] === 'number' ? { requests: r['requests'] } : {}),
 			...(typeof r['loreCut'] === 'number' ? { loreCut: r['loreCut'] } : {}),
 		},
 	};

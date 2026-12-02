@@ -59,6 +59,8 @@ export class ChatView extends ItemView {
 	/** Live-turn feedback: a status line until the first answer token, and the thinking block. */
 	private liveStatusEl: HTMLElement | null = null;
 	private liveStatusText = '';
+	/** A status line set by a pass after the reply, which the pass's reasoning must not replace with "Thinking…". */
+	private statusPinned = false;
 	private liveThinkingEl: HTMLElement | null = null;
 	private liveThinkingBodyEl: HTMLElement | null = null;
 	private liveThinking = '';
@@ -911,6 +913,7 @@ export class ChatView extends ItemView {
 				this.liveThinkingEl = null;
 				this.liveThinkingBodyEl = null;
 				this.thinkingStartedAt = null;
+				this.statusPinned = false;
 				this.turnStartedAt = Date.now();
 				// After a tool round the model is reading the result; say so instead of going blank.
 				this.setLiveStatus(prev?.role === 'tool' ? `Reading the ${prev.toolName ?? 'tool'} result…` : 'Waiting for the model…');
@@ -930,7 +933,18 @@ export class ChatView extends ItemView {
 				}
 				this.liveThinking += ev.delta;
 				this.liveThinkingBodyEl?.setText(this.liveThinking);
-				this.setLiveStatus('Thinking…');
+				// A pass after the reply has its own status line, which its reasoning does not replace.
+				if (!this.statusPinned) this.setLiveStatus('Thinking…');
+				this.scrollToBottom();
+				break;
+			}
+			case 'status': {
+				// A lore check's later passes run after the reply streamed, so the status line is back, under the reply, until the card replaces it.
+				const wrap = this.liveEl?.parentElement;
+				if (!wrap) break;
+				if (!this.liveStatusEl) this.liveStatusEl = wrap.createDiv({ cls: 'dg-live-status' });
+				this.statusPinned = true;
+				this.setLiveStatus(ev.message);
 				this.scrollToBottom();
 				break;
 			}

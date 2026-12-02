@@ -40,8 +40,10 @@ src/
                           threads, format inference from the script note,
                           the drafting rules, and the insert proposal.
     lore-check.ts         The lore check: the lore block in a reply, grounding
-                          flags against the script and what the model saw, Fix
-                          it, and the sequel canon note.
+                          flags against the script and what the model saw, the
+                          passes after the first check (a second check, every
+                          flag read against its note, the canon pass), Fix it,
+                          and the sequel canon note.
     delimiters.ts         Defuses untrusted text framed in `<<<…>>>` blocks.
   tools/
     vault-tools.ts        The model-facing tools (list, read, search, metadata,
@@ -347,10 +349,39 @@ leaves the issue with Intentional only.
 The result is a `LoreCheckRecord` on the assistant message, and `content` still
 holds the whole reply for the model's history.
 
+Three passes follow the first check before the card (`runSecondPasses`, run
+by `core.lorePasses` inside the reply's `assistant_end`, so the card shows the
+final list). The **hunt** is a second full check: `runAgent` again with the
+same request, tools and prompt, whose reply is parsed and grounded the same
+way against the context's paths plus what its own tool results showed. A flag
+on a line not yet listed is added; one on a listed line is not a second claim;
+its flags that fail grounding join `leftOut`; a hunt with no list sets
+`huntFailed`. **Verification** (`verifyFlagsAgainstNotes`) is one tool-free
+request that lists every flag left with the script and the text of each note
+cited, read from the vault and cut to the note budget, and asks per flag
+whether the note CONTRADICTS the line or is CONSISTENT with it; consistent
+flags are dropped (`notesDropped`). The **canon pass**
+(`checkFlagsAgainstCanon`) runs when a canon note went with the check and
+flags remain: one request with the canon note and the flags, asking per flag
+whether the note COVERS the line, CONTRADICTS it or is SILENT; covered flags
+are dropped (`canonDropped`). Each pass answers in a fenced block of `FLAG n:
+VERDICT` rows (`parseFlagVerdicts`: rows inside the reply's blocks when it has
+any, so the rules' example quoted outside one is not a verdict; a flag with no
+row is kept). A pass that gives no verdict, or whose request fails, drops
+nothing and sets `notesUnchecked` or `canonUnchecked`. Stop ends the passes
+where it finds them. The passes' reasoning and tokens land on the reply
+(`thinking`, `usage`, and `requests` for the usage line), the notes the hunt
+read go in the reply's `sources` so the sources list has them, and nothing of
+the passes joins the conversation: the model never sees them on a later turn.
+Core sends a `status` event as each pass starts, which the chat view shows as
+the live status line under the streamed reply, pinned so the passes' thinking
+does not replace it.
+
 `ui/lore-card.ts` renders it in place of the reply: a header with the count,
 then each issue as its line, what the vault says with the note linked, and
 Fix it and Intentional. Below the list go only the limits of the check: flags
-left out, how much of a script too long for the context was shown (selecting
+left out, flags the passes dropped and a pass that gave no verdict or no list,
+how much of a script too long for the context was shown (selecting
 the rest checks it), how much of a canon note too long for it was shown
 (`canonShown`), how many notes the script names were cut, dropped or past the 12 (`loreCut`),
 and that no lore note was read, when that is so, in
@@ -384,7 +415,8 @@ the note budget, ahead of the lore notes on a check, and is framed `<<<canon pat
 and goes in the user's `sources` record, so citing it counts as read.
 `canonRule` (drafting) and `loreCheckRules` tell the model it wins. An
 Intentional entry quotes the script line, which is what `inCanon` looks for;
-a change the owner wrote in their own words relies on the model reading it.
+a change the owner wrote in their own words has no line to match, so the
+canon pass above puts the flags to the model beside the note.
 
 ## Source markers
 

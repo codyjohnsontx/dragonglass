@@ -164,7 +164,8 @@ export function sanitizeSources(raw: unknown): Source[] {
  * A turn that ends in a draft citing no note, or in a lore check (whose citations
  * are in its block), lists the notes this turn's tool results showed, in the
  * order shown, minus notes the turn proposed changing, each with the status
- * the same rules give a cited note; a lore check adds the notes sent with it.
+ * the same rules give a cited note; a lore check adds the notes sent with it
+ * and the notes its reply records as read by its second check.
  */
 export function answerSources(
 	messages: StoredMessage[],
@@ -195,7 +196,8 @@ export function answerSources(
 		for (; i < messages.length && messages[i]!.role !== 'user'; i++) {
 			const m = messages[i]!;
 			if (m.role === 'assistant') assistants.push(m);
-			if (m.role !== 'tool') continue;
+			// A lore check reply carries what its second check read.
+			if (m.role !== 'tool' && !(m.role === 'assistant' && m.loreCheck)) continue;
 			const proposal = m.proposalId ? proposals[m.proposalId] : undefined;
 			if (proposal) touchedPaths(proposal).forEach((path) => proposed.add(path));
 			for (const s of sanitizeSources(m.sources)) {
