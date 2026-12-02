@@ -774,29 +774,31 @@ and the notes the hunt read are recorded on the reply's `sources` so the
 "Read for this check" list is complete. The passes' reasoning is appended to
 the reply's thinking, so the owner can read why a flag went.
 
-Measured on qwen3:8b with the same lab as decision 22, five runs each, before
-and after (figures in the PR that introduced the passes and in the README).
-These figures were measured at commit 062f2e6, before the fix rounds bounded
-the verification prompt and kept flags whose cited note was cut, and they are
-being re-measured on the shipped head.
-On the planted scene the passes found 17 of 20 against 13 (per run 4, 4, 4,
-2, 3 against 4, 1, 4, 2, 2), with no false flags either way; the hunt added
-3 and verification dropped 1 true flag whose cited note did not state the
-contradiction. The clean scene drew 2 false flags in 2 of 5 runs against 3 in
-2 of 5; verification dropped 6 of the 8 flags the two checks raised, and the
-one that survives twice ("He died in the mine" against Oren's note) is
-consistent only through The Collapse note, which the flag did not cite. With
-the owner-worded sister canon, the agreeing line reached the card in 0 of 5
-runs both ways, so it never reached the canon pass, and the other plants were
-found 11 of 15 against 7. With the Frosthaven canon, an agreeing line reached
-the card in 0 of 5 runs against 4 of 5: five such flags cited the canon note
-for a claim the line agrees with and verification dropped them, and the canon
-pass dropped the two that cited Kael's note. With the scene reversed so its
-lines contradict the canon note, the canon pass dropped none of the flags that
-reached it, and the lines were caught 5 of 10 against 6 (one run's first check
-gave no list). Median check time went from 17 to 93 seconds to 67 to 250 on
-these scenes, two to three times on the longer scenes and up to eight on the
-quick ones, since verification reads whole notes; one hunt thought in circles
-for 24 minutes and gave no list. The first measurement of the three canon
-scenarios was discarded: the lab could not resolve a flag's cite of the canon
-note, which Obsidian resolves, so it left every such flag out.
+Measured on qwen3:8b with the same lab as decision 22, five runs each, the
+shipped code against the branch base (figures also in the PR that introduced
+the passes and in the README). On the planted scene the passes found 17 of 20
+against 13 (per run 2, 3, 3, 4, 4 against 4, 1, 4, 2, 2), with no false flags
+either way; the hunt added 3 and verification dropped 2 true flags, the
+Varrow plant citing Kael's note, which has no year. The clean scene drew 2
+false flags in 2 of 5 runs against 3 in 2 of 5; verification dropped 6 of the
+8 flags the two checks raised, and the one that survives twice ("He died in
+the mine" against Oren's note) is consistent only through The Collapse note,
+which the flag did not cite. On a short scene with no canon note, verification
+read "Frosthaven made me what I am" as consistent with "grew up in Ashfall"
+three times, which took it from 9 to 6 of 15 real contradictions: the price
+of a reader with only the cited note. With the owner-worded sister canon, the
+agreeing line reached the card in 0 of 5 runs both ways, so it never reached
+the canon pass, and the other plants were found 12 of 15 against 7. With the
+Frosthaven canon, an agreeing line reached the card in 0 of 5 runs against 4
+of 5: verification dropped three such flags, which cited the canon note for a
+claim the line agrees with, and the canon pass dropped two that cited Kael's
+note. With the scene reversed so its lines contradict the canon note, the
+canon pass dropped none of the six flags that reached it, and the lines were
+caught 4 of 10 against 6. Median check time went from 16 to 93 seconds to 53
+to 223 on these scenes, since a check is three to four requests and
+verification reads whole notes; the worst case is the model thinking in
+circles on the canon-versus-lore tension, a first check of 98 minutes that
+gave no list. Two earlier measurements were discarded for lab faults: one
+where the lab could not resolve a flag's cite of the canon note, and one
+where it could not hand the canon note to the verification pass; Obsidian's
+vault does both.
