@@ -88,9 +88,9 @@ without redesigning the provider or tool architecture.
   flags it finds on other lines, every flag is read again against the note it
   cites and dropped when the note does not contradict the line, and, with a
   sequel canon note present, each flag is tested against the note and dropped
-  when the note covers the line. Each drop is counted on the card, a pass with
-  no verdict drops nothing and says so, and the passes' cost shows in the
-  usage line (decision 23).
+  when the note covers the line or overrides the lore the flag cites. Each
+  drop is counted on the card, a pass with no verdict drops nothing and says
+  so, and the passes' cost shows in the usage line (decision 23).
 
 ## Next
 
