@@ -1204,6 +1204,20 @@ describe('a send through core', () => {
 		expect(requests[1]?.tools?.map((t) => t.name)).toContain('propose_edit_note');
 	});
 
+	it('sends a draft request from a script note without the write tools, with the canon note present', async () => {
+		const scene = 'INT. COUNCIL HALL - DAY\n\nKAEL\nAshfall made me what I am.\n';
+		const files = { 'Script/Scene 14.md': scene, [CANON]: 'Kael was born in Frosthaven in the sequel, not Ashfall.', 'Characters/Kael.md': 'Kael grew up in Ashfall.' };
+		const { core, conv, requests } = setup(files, 'Script/Scene 14.md', [say('```draft\nKAEL\nFrosthaven.\n```'), say('Done.')]);
+		const active: ContextItem = { kind: 'active', label: 'Active note', path: 'Script/Scene 14.md', content: scene };
+		const names = (i: number) => requests[i]?.tools?.map((t) => t.name) ?? [];
+		await core.send(conv, { ...run, text: 'Draft a very short scene, three lines at most, where Kael tells Mira the name of the place where he was born.', context: [active], activePath: 'Script/Scene 14.md' });
+		expect(names(0)).toContain('read_note');
+		expect(names(0).filter((n) => n.startsWith('propose_'))).toEqual([]);
+		// Naming a note keeps them.
+		await core.send(conv, { ...run, text: 'Add his birthplace to [[Kael]].', context: [active], activePath: 'Script/Scene 14.md' });
+		expect(names(1)).toContain('propose_edit_note');
+	});
+
 	it('checks the note that was open at the click, though another note is opened before the script is read', async () => {
 		const files = { 'Script/Scene 13.md': 'She waits.', 'Script/Scene 12.md': 'He left.' };
 		const { core, conv, switchTo } = setup(files, 'Script/Scene 13.md', checked(say('```lore\n```')));

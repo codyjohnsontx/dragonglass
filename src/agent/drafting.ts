@@ -359,9 +359,40 @@ export function revisionReminder(messages: readonly StoredMessage[]): string {
  */
 export function followsDraft(messages: readonly StoredMessage[], openNote: string | null): boolean {
 	if (!messages[messages.length - 2]?.draft) return false;
-	const text = (messages[messages.length - 1]?.content ?? '').toLowerCase();
-	if (/\[\[|\.md\b|\bnote\b/.test(text)) return false;
-	return !openNote || !text.includes(baseName(openNote).toLowerCase());
+	return !namesNote(messages[messages.length - 1]?.content ?? '', openNote);
+}
+
+/** A [[link]], a .md path, the word note, or the open note's title. */
+function namesNote(text: string, openNote: string | null): boolean {
+	const lower = text.toLowerCase();
+	if (/\[\[|\.md\b|\bnote\b/.test(lower)) return true;
+	return openNote !== null && lower.includes(baseName(openNote).toLowerCase());
+}
+
+/** "Draft ..." as an ask, or a draft as the thing asked for ("a rough draft of"). */
+const DRAFT_ASK = /(?:^|[.!?;:]\s+|\b(?:please|can you|could you|would you|will you|let's|lets|you to|help me|and|then|now)\s+)draft\b|\b(?:a|another|new|first|rough|quick|short) draft\b/;
+const WRITE_VERB = /\b(?:write|compose|sketch)\b/;
+const SCENE_WORD = /\b(?:scenes?|dialogue|beats?|exchanges?|monologues?|lines?|conversations?|moments?|confrontations?|cold open)\b/;
+/** Words that ask for a change to the vault or to text already there, which keep the write tools; verbs a scene narrates ("Mira saves Kael") only in their base form. */
+const VAULT_CHANGE = /\b(?:edit(?:s|ed|ing)?|updat(?:e|es|ed|ing)|additions?|append(?:s|ed|ing)?|insert(?:s|ed|ing)?|rewrit(?:e|es|ten|ing)|revis(?:e|es|ed|ing|ions?)|create|save|add|put|move|rename|delete|remove|replace|fix|change)\b/;
+
+/**
+ * A first draft request: a send that asks for scene text ("draft ...", or
+ * write, compose or sketch with a scene, dialogue, beat or the like), names no
+ * note nor notes and asks for no change, with the note open at the send
+ * (`drafting.scriptNote`) inside the script folder; a lore note open outside
+ * it keeps the write tools, attached or not.
+ * `core` holds back the write tools for it, as for a revision
+ * (`followsDraft`): with a sequel canon note present, small models proposed
+ * note edits beside or instead of the draft (decision 24). A heuristic on
+ * purpose: a miss keeps today's tools, and a request that also wants a note
+ * changed names the note or the change and keeps them.
+ */
+export function asksForDraft(text: string, drafting: DraftingOptions, scriptFolder: string): boolean {
+	if (!drafting.scriptNote || !isScriptNote(drafting.scriptNote, scriptFolder) || namesNote(text, drafting.scriptNote)) return false;
+	const lower = text.toLowerCase();
+	if (/\bnotes\b/.test(lower) || VAULT_CHANGE.test(lower)) return false;
+	return DRAFT_ASK.test(lower.trim()) || (WRITE_VERB.test(lower) && SCENE_WORD.test(lower));
 }
 
 /** The drafting rules of the system prompt. */

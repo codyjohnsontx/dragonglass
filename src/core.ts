@@ -15,7 +15,7 @@ import { createVaultTools } from './tools/vault-tools';
 import { createWebTools, DEFAULT_MAX_PAGE_CHARS, nextWebNumber, WebSearchApprover } from './tools/web-tools';
 import { researchNoteFor } from './web/research-note';
 import { parsePreferredSites, TavilySearch } from './web/search';
-import { draftingForSend, followsDraft, parseDraft, proposeDraftInsert, revisionReminder, threadForDraft } from './agent/drafting';
+import { asksForDraft, draftingForSend, followsDraft, parseDraft, proposeDraftInsert, revisionReminder, threadForDraft } from './agent/drafting';
 import { canonContext, canonNotePath, groundLoreCheck, isLoreNote, loreForScript, LoreCheckRecord, LoreIssue, loreCheckRequest, parseLoreBlock, proposeCanonEntry, proposeLoreFix, RawIssue, runSecondPasses, shownPaths, sumUsage } from './agent/lore-check';
 import { ObsidianVaultPort } from './vault/obsidian-port';
 import type { ActiveContext } from './vault/port';
@@ -213,7 +213,7 @@ export class DragonglassCore {
 			tools: this.createTools(
 				contextWindow,
 				!lore && webReady && opts.approveWebSearch ? { approve: opts.approveWebSearch, firstNumber: nextWebNumber(pastSources) } : null,
-				lore !== undefined || followsDraft(conv.messages, opts.activePath),
+				lore !== undefined || followsDraft(conv.messages, opts.activePath) || asksForDraft(opts.text, drafting, this.scriptFolder()),
 			),
 			toolsEnabled: this.settings.toolsEnabled,
 			conversationId: conv.id,

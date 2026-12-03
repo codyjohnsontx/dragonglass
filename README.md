@@ -345,9 +345,15 @@ any other edit: the diff shows under the card, and nothing is written until you
 approve it.
 
 Right after a draft, a message that names no note is taken as being about the
-draft, and the model cannot propose note edits on that turn. To change a note
-then, name it with a `[[link]]`, a `.md` path, the word "note" or the open
-note's title.
+draft, and the model cannot propose note edits on that turn. The same goes for
+a request for a new scene the plugin recognises ("Draft ...", or "write",
+"compose" or "sketch" with scene, dialogue, beat and the like) sent with a note
+from the script folder open; a request phrased otherwise keeps the note edits
+as before. To change a note on either turn, name it with a
+`[[link]]`, a `.md` path, the word "note" or the open note's title; a request
+for a new scene also keeps the note edits when it says what to change ("add",
+"insert", "update", "rewrite"), but right after a draft only naming the note
+does.
 
 An optional **Script folder** setting (Settings → Dragonglass AI → Writing)
 names the folder that holds your screenplay. Notes in it are the script, not
@@ -396,8 +402,10 @@ your own words is put to the model once more for every flag a check finds, and
 a flag on a line the note covers, or resting on lore it overrides, is dropped;
 how often that holds depends on
 the model (figures under "What works"). A draft is not guaranteed to follow
-the canon note, and with one present a small model often proposes edits to your
-notes alongside or instead of the draft; nothing changes unless you approve one.
+the canon note. A draft request the plugin recognises, sent with a note from
+the script folder open, goes without the write tools, so the model does not
+propose note edits beside that draft; a phrasing it misses keeps them as
+before.
 
 ## What works
 
@@ -483,7 +491,15 @@ gave no draft and proposed note edits instead. The model called write tools in
 all 5 of those runs, 15 calls in total. In 3 control runs without the canon
 note, 2 gave a draft, both saying Ashfall, the third answered with a malformed
 reply and no draft, and 1 called write tools. Nothing was written in any run,
-since every write waits for review.
+since every write waits for review. A draft request the plugin recognises,
+sent from a note in the script folder, now goes without the write tools:
+measured again through the plugin's send outside Obsidian, five runs each,
+before this the model called write tools in all 5 canon runs (8 edit
+proposals) and gave 5 drafts, all Frosthaven; now it is offered none, no run
+calls one, and it gave 5 drafts, all Frosthaven (1 also mentions Ashfall).
+Without the canon note no run called write tools, before or after; before
+gave 4 drafts (one run a malformed reply) and now 5, all Ashfall. The median
+time with canon was 55 seconds before and 62 now.
 Real OpenAI, Anthropic and Gemini keys were not available on the build
 machine; those wire formats are tested against shapes from the official API
 documentation. The custom endpoint has not been run against Moonshot,
