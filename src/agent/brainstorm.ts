@@ -95,8 +95,8 @@ export function boundPitches(candidates: readonly Pitch[]): Pitch[] | null {
 	const pitches: Pitch[] = [];
 	const titles = new Set<string>();
 	for (const c of candidates) {
-		const title = cut(plain(c.title).replace(/[.:;,]+$/, ''), MAX_TITLE_CHARS, false);
-		const text = cut(plain(c.text), MAX_PITCH_CHARS, true);
+		const title = cut(plain(c.title, true), MAX_TITLE_CHARS, false);
+		const text = cut(plain(c.text, false), MAX_PITCH_CHARS, true);
 		if (!title || !text || titles.has(title.toLowerCase())) continue;
 		titles.add(title.toLowerCase());
 		pitches.push({ title, text });
@@ -141,15 +141,26 @@ function blockRecords(body: string[]): Array<Partial<Record<PitchField, string>>
 /** A value wrapped whole in single emphasis or in one pair of quotes, with no mark of the same kind inside. */
 const WRAPPED = /^\*([^*]+)\*$|^_([^_]+)_$|^"([^"]*)"$|^“([^“”]*)”$/;
 
-/** A value as plain text on one line: [[links]] as the words they show, without emphasis marks or the emphasis and quotes a model wraps around it. */
-function plain(value: string): string {
-	let text = value
-		.replace(/\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g, (_, target: string, alias?: string) => alias?.trim() || baseName(target.split('#')[0]!.trim()))
-		.replace(/\*\*|__|`/g, '')
-		.replace(/\s+/g, ' ')
-		.trim();
-	for (let wrapped = WRAPPED.exec(text); wrapped; wrapped = WRAPPED.exec(text)) text = (wrapped[1] ?? wrapped[2] ?? wrapped[3] ?? wrapped[4] ?? '').trim();
-	return text;
+/**
+ * A value as plain text on one line: [[links]] as the words they show,
+ * without emphasis marks or the emphasis and quotes a model wraps around it,
+ * and for a `title` without the punctuation after it. The steps repeat until
+ * nothing changes, so the result is the same whichever way they are nested
+ * and cleaning it again changes nothing.
+ */
+function plain(value: string, title: boolean): string {
+	for (let text = value; ; ) {
+		let next = text
+			.replace(/\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g, (_, target: string, alias?: string) => alias?.trim() || baseName(target.split('#')[0]!.trim()))
+			.replace(/\*\*|__|`/g, '')
+			.replace(/\s+/g, ' ')
+			.trim();
+		const wrapped = WRAPPED.exec(next);
+		if (wrapped) next = wrapped[1] ?? wrapped[2] ?? wrapped[3] ?? wrapped[4] ?? '';
+		if (title) next = next.replace(/[.:;,]+$/, '');
+		if (next === text) return text;
+		text = next;
+	}
 }
 
 /** `text` within `max` characters: whole when it fits, else cut after its last sentence that does (`sentences`), else at a word, with an ellipsis. */

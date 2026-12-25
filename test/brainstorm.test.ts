@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
+	boundPitches,
 	brainstormRequest,
 	latestPitches,
 	listNumbers,
@@ -138,6 +139,52 @@ describe('parsePitches', () => {
 		const curly = '“Burn it” or “Keep it”';
 		const pitches = parsePitches(block([{ title: choice, text: lines }, { title: curly, text: lines }, PITCHES[2]!]));
 		expect(pitches).toEqual([{ title: choice, text: lines }, { title: curly, text: lines }, PITCHES[2]]);
+	});
+
+	it('takes the punctuation after a wrapped title off with the wrapping, and keeps the same cards when stored', () => {
+		const reply = block([
+			{ title: '*Ash on the ledger*.', text: 'Kael finds his name struck.' },
+			{ title: '"The order she never delivers":', text: 'Mira burns the order.' },
+			{ title: 'Ash on the ledger', text: 'Again.' },
+			PITCHES[2]!,
+		]);
+		const pitches = parsePitches(reply);
+		expect(pitches).toEqual([
+			{ title: 'Ash on the ledger', text: 'Kael finds his name struck.' },
+			{ title: 'The order she never delivers', text: 'Mira burns the order.' },
+			PITCHES[2],
+		]);
+		const stored = sanitizeConversation({ id: 'c', messages: [{ id: 'a', role: 'assistant', content: reply, brainstorm: { scriptPath: 'S.md', pitches } }] });
+		expect(stored?.messages[0]?.brainstorm?.pitches).toEqual(pitches);
+	});
+
+	it.each([
+		'*Ash on the ledger*.',
+		'"The order":',
+		'"*The order*",',
+		'*"The order"*;',
+		'_“Ash”_.',
+		'*X.*',
+		'"*X*."',
+		'`*X*`.',
+		'"X".,',
+		'  "  *X*  "  ,',
+		"[[Characters/Kael.md|Kael]]'s *choice*.",
+		'**[[Kael]]**.',
+		'"[[Kael]]".',
+		'*[[Places/Ashfall]]*:',
+		'[[Places/Ashfall#Gates|"the gates"]].',
+		'"Burn it" or "Keep it".',
+		'"I never saw it," Mira lies. "Then who signed it?"',
+		'*Mira burns it.*',
+		`*${'word '.repeat(30)}*.`,
+		`"${'A sentence here. '.repeat(40)}"`,
+		`_${'"quoted" and *marked* '.repeat(30)}_`,
+	])('bounds %j to a pitch that bounding again leaves as it is', (value) => {
+		const fillers = [{ title: 'Filler one', text: 'Nothing happens.' }, { title: 'Filler two', text: 'Nothing again.' }];
+		const once = boundPitches([{ title: value, text: value }, ...fillers])!;
+		expect(once).toHaveLength(3);
+		expect(boundPitches(once)).toEqual(once);
 	});
 
 	it('reads only the first pitches block of a reply', () => {
