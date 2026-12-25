@@ -138,8 +138,8 @@ function blockRecords(body: string[]): Array<Partial<Record<PitchField, string>>
 	return records;
 }
 
-/** A value wrapped whole in single emphasis or in quotes. */
-const WRAPPED = /^\*([^*]+)\*$|^_([^_]+)_$|^"(.*)"$|^“(.*)”$/;
+/** A value wrapped whole in single emphasis or in one pair of quotes, with no mark of the same kind inside. */
+const WRAPPED = /^\*([^*]+)\*$|^_([^_]+)_$|^"([^"]*)"$|^“([^“”]*)”$/;
 
 /** A value as plain text on one line: [[links]] as the words they show, without emphasis marks or the emphasis and quotes a model wraps around it. */
 function plain(value: string): string {

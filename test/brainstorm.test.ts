@@ -132,6 +132,14 @@ describe('parsePitches', () => {
 		expect(stored?.messages[0]?.brainstorm?.pitches).toEqual(pitches);
 	});
 
+	it('leaves a value that opens and closes with two different quotations as written', () => {
+		const lines = '"I never saw the order," Mira lies. Kael answers, "Then who signed it?"';
+		const choice = '"Burn it" or "Keep it"';
+		const curly = '“Burn it” or “Keep it”';
+		const pitches = parsePitches(block([{ title: choice, text: lines }, { title: curly, text: lines }, PITCHES[2]!]));
+		expect(pitches).toEqual([{ title: choice, text: lines }, { title: curly, text: lines }, PITCHES[2]]);
+	});
+
 	it('reads only the first pitches block of a reply', () => {
 		expect(parsePitches(`${block(PITCHES.slice(0, 2))}\n\nAnd two more:\n\n${block(PITCHES.slice(2))}`)).toBeNull();
 		expect(parsePitches(`${block(PITCHES.slice(0, 3))}\n\nOne more:\n\n${block(PITCHES.slice(3))}`)).toEqual(PITCHES.slice(0, 3));
