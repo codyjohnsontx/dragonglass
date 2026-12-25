@@ -138,17 +138,18 @@ function blockRecords(body: string[]): Array<Partial<Record<PitchField, string>>
 	return records;
 }
 
+/** A value wrapped whole in single emphasis or in quotes. */
+const WRAPPED = /^\*([^*]+)\*$|^_([^_]+)_$|^"(.*)"$|^“(.*)”$/;
+
 /** A value as plain text on one line: [[links]] as the words they show, without emphasis marks or the emphasis and quotes a model wraps around it. */
 function plain(value: string): string {
-	const text = value
+	let text = value
 		.replace(/\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g, (_, target: string, alias?: string) => alias?.trim() || baseName(target.split('#')[0]!.trim()))
 		.replace(/\*\*|__|`/g, '')
 		.replace(/\s+/g, ' ')
 		.trim();
-	const emphasis = /^\*([^*]+)\*$|^_([^_]+)_$/.exec(text);
-	const unwrapped = (emphasis ? (emphasis[1] ?? emphasis[2] ?? '') : text).trim();
-	const quoted = /^(?:"(.*)"|“(.*)”)$/.exec(unwrapped);
-	return (quoted ? (quoted[1] ?? quoted[2] ?? '') : unwrapped).trim();
+	for (let wrapped = WRAPPED.exec(text); wrapped; wrapped = WRAPPED.exec(text)) text = (wrapped[1] ?? wrapped[2] ?? wrapped[3] ?? wrapped[4] ?? '').trim();
+	return text;
 }
 
 /** `text` within `max` characters: whole when it fits, else cut after its last sentence that does (`sentences`), else at a word, with an ellipsis. */

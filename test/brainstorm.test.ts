@@ -115,6 +115,23 @@ describe('parsePitches', () => {
 		]);
 	});
 
+	it('takes emphasis and quotes off whichever way round they are nested, and keeps the same cards when stored', () => {
+		const reply = block([
+			{ title: '"*The order she never delivers*"', text: '*"Mira burns the order."*' },
+			{ title: 'The order she never delivers', text: 'Again.' },
+			{ title: '_“Ash on the ledger”_', text: 'Kael finds his name struck.' },
+			PITCHES[2]!,
+		]);
+		const pitches = parsePitches(reply);
+		expect(pitches).toEqual([
+			{ title: 'The order she never delivers', text: 'Mira burns the order.' },
+			{ title: 'Ash on the ledger', text: 'Kael finds his name struck.' },
+			PITCHES[2],
+		]);
+		const stored = sanitizeConversation({ id: 'c', messages: [{ id: 'a', role: 'assistant', content: reply, brainstorm: { scriptPath: 'S.md', pitches } }] });
+		expect(stored?.messages[0]?.brainstorm?.pitches).toEqual(pitches);
+	});
+
 	it('reads only the first pitches block of a reply', () => {
 		expect(parsePitches(`${block(PITCHES.slice(0, 2))}\n\nAnd two more:\n\n${block(PITCHES.slice(2))}`)).toBeNull();
 		expect(parsePitches(`${block(PITCHES.slice(0, 3))}\n\nOne more:\n\n${block(PITCHES.slice(3))}`)).toEqual(PITCHES.slice(0, 3));
