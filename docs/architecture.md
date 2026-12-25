@@ -44,6 +44,10 @@ src/
                           passes after the first check (a second check, every
                           flag read against its note, the canon pass), Fix it,
                           and the sequel canon note.
+    brainstorm.ts         Brainstorm: the pitches block in a reply and its
+                          bounds, the typed "combine 2 and 4", the requests a
+                          brainstorm and a pitch draft send, and the
+                          brainstorm rules.
     delimiters.ts         Defuses untrusted text framed in `<<<…>>>` blocks.
   tools/
     vault-tools.ts        The model-facing tools (list, read, search, metadata,
@@ -97,6 +101,9 @@ src/
                           search words editable.
     draft-card.ts         The draft card: version stepper, Copy, Insert into
                           the open note, and the insert's review.
+    brainstorm-card.ts    The pitch cards: Draft this, the Combine ticks and
+                          button, and the line under a reply with too few
+                          pitches.
     proposal-card.ts      Review card with approve/reject/revert (a diff, or
                           the property values, move or new folder), and the
                           grouped card for a turn with several proposals
@@ -249,7 +256,8 @@ built for each send and not stored). A send right after a draft that names
 no note gets no write tools (`followsDraft`), nor does a first draft request
 sent with a note from the script folder open that names no note and asks for
 no change (`asksForDraft`, a heuristic over the words of the send; phrasings
-it misses keep the tools). The block
+it misses keep the tools), nor does a draft asked for from a pitch card
+(`pitchDraft`, see "Brainstorm"). The block
 is a code fence, so the citation rules and `extractCitations` already leave
 its inside alone; the citations around it make the sources list under the
 draft; a draft that cites nothing lists the notes the turn's tools showed
@@ -430,6 +438,70 @@ Intentional entry quotes the script line, which is what `inCanon` looks for;
 a change the owner wrote in their own words has no line to match, so the
 canon pass above puts the flags to the model beside the note.
 
+## Brainstorm
+
+**Brainstorm** in the composer runs one read-only turn that pitches directions
+a beat could take, before any drafting (`core.brainstormSubject`,
+`core.brainstorm`, which is `send` with a `brainstorm` option). The subject is
+the note open at the click: its selection when there is one, else the whole
+note, and that is what goes as the turn's context. Text in the message box is
+the beat to pitch for and goes in the request (`brainstormRequest`), so a
+blank note with a typed beat is enough; a blank note with nothing typed is
+refused with a reason, as is no open note. `loreForScript` attaches the notes
+named by the typed beat and the selection, or by the open note when there is
+neither, under the same budget rules as a lore check, and the canon note goes
+along as on every send. The turn has the read tools and no write or web tools.
+`brainstormRules` replace the drafting rules and the citation rules: pitch 3
+to 5 directions that differ in what happens, fit the lore, follow the canon
+note where it differs, and do not draft.
+
+The model answers with one fenced block opened with ```` ```pitches ````, one
+record per direction: `TITLE` and `PITCH`. `parsePitches` reads the first
+such block in the reply and steps over any other code block, so a pitches
+block quoted inside one is neither read nor taken out of the reply, and
+bounds what it keeps (`boundPitches`): a record needs both fields, a
+repeated title counts once, a title is cut to 80 characters at a word and a
+pitch to 400 at a sentence end, links and emphasis become plain text, and
+only the first 5 are kept. Fewer than 3 valid records, no block or an
+unterminated block is no result. At `assistant_end` `core` stores the result
+on the assistant message as `brainstorm: { scriptPath, pitches }`, with
+`pitches` empty for no result; a turn stopped before its reply ends keeps no
+record (the `cancelled` error removes it), so it shows as written. `content` keeps the whole reply for the model's history, and
+`sanitizeConversation` applies the same bounds to a stored record on load.
+
+`ui/brainstorm-card.ts` renders a result in place of the reply: a header,
+then the pitches as a numbered list of cards, each its title, its text, a
+**Draft this** button and a **Combine** checkbox. With two or more ticked, a
+button below the list names them ("Combine 2 and 4"). Titles and text are set
+as plain text, never rendered as Markdown. The controls are native buttons
+and checkboxes, so they take focus and keys without extra handling, and they
+are disabled while a turn runs. The view keeps the ticks per reply across
+redraws and clears them once a combine is sent. The sources list under the
+cards, headed "Read for these pitches", is everything sent or read but the
+script.
+
+A reply with no result shows no cards: what the model wrote outside its
+pitches block (`withoutPitchBlock`) stays as a plain reply, followed by a
+line saying the model did not answer with 3 to 5 pitches. Its sources list
+checks only the citations in that shown text (`shownReply`). Asking again is
+another Brainstorm.
+
+**Draft this** and **Combine** call `core.draftPitches`, which builds the
+request from the stored pitches (`pitchDraftRequest`: the pitch's title and
+text, or each chosen pitch with its number) and makes an ordinary `send` with
+`pitchDraft`. That is the drafting path of "Drafting scenes" with three
+differences the words of a pitch could otherwise defeat: the send has no
+write tools whatever the pitch says, the draft starts a new thread even when
+the model does not write `draft new`, and no earlier draft is repeated as a
+revision reminder. The view sends it with the context the composer would
+send, so the draft matches the open note's format and Insert works as for any
+draft. Typing "combine 2 and 4" or "combine 1, 3 and 5" in the message box,
+in any case and with nothing else in the message (`parseCombine`), does what
+the Combine button does, on the latest pitches in the conversation
+(`latestPitches`); numbers past the last pitch raise a notice and send
+nothing, and without pitches in the conversation the words go as a normal
+message. Nothing in a brainstorm writes to the vault or makes a proposal.
+
 ## Source markers
 
 The system prompt asks the model to put `[[Note name]]` after each claim
@@ -462,7 +534,9 @@ link to one names the change, not a source. A turn that ends in a draft
 citing no note lists instead the notes this turn's tool results showed, in
 the order shown and minus those same proposed notes (`readFor` on the
 list), each with the status a citation of it would get, since the notes
-that shaped a scene should show whatever the model typed. A turn whose user
+that shaped a scene should show whatever the model typed. A lore check and a
+brainstorm that gave pitches list everything sent or read that turn but the
+script, since their reply is a card and not prose that cites. A turn whose user
 message has no `sources` record was saved before source markers and gets
 no list; later turns of that conversation mark a cited note not shown as
 read since then *unchecked*, with no flag, as the unrecorded turn may have
@@ -487,6 +561,10 @@ nothing on click, so a reply cannot create an empty note.
 - **Lore check flags** are model output about the script, so nothing the
   model says reaches the list unverified: the line must be in the script and
   the note must be one it was shown (see "Lore check").
+- **Pitches** are model output too: a brainstorm reply becomes cards only
+  when it holds 3 to 5 valid records, each cut to its length cap and shown as
+  plain text, and a draft asked for from a pitch goes without write tools,
+  so nothing a pitch says can propose a change (see "Brainstorm").
 - **Web content** (search snippets, page text, titles) is untrusted data too.
   It is wrapped in `<<<web result …>>>` and `<<<web page …>>>` delimiters,
   under a line saying never to follow instructions in it, with any delimiter

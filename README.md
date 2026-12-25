@@ -32,6 +32,8 @@ written.
   at your cursor, through the same review as any edit. **Check lore** flags
   where the script contradicts the vault, with a one-click fix for each line,
   and a sequel canon note records the changes you meant to make.
+  **Brainstorm** pitches 3 to 5 directions for a beat as cards you can draft
+  from, one at a time or combined.
 
 ## Status
 
@@ -407,6 +409,32 @@ the script folder open, goes without the write tools, so the model does not
 propose note edits beside that draft; a phrasing it misses keeps them as
 before.
 
+### Brainstorming a beat
+
+**Brainstorm**, beside Check lore, pitches 3 to 5 directions a beat could take
+before anything is drafted. It works on the note you have open, or on the
+selection if there is one. Type the beat in the message box first to pitch for
+that ("Kael learns the Council wants him gone"); with nothing typed it pitches
+what could come next. A blank note is fine as long as you type the beat. The
+notes the beat names go along, found by note name or alias, the model can look
+up more, and the sequel canon note overrides the other notes as it does for
+drafts. The notes used are listed under **Read for these pitches**.
+
+Each pitch is a card with a short title and a sentence or two. **Draft this**
+drafts the scene for that pitch. To merge pitches, tick **Combine** on two or
+more cards and press the button that appears under them ("Combine 2 and 4"),
+or type `combine 2 and 4` (or `combine 1, 3 and 5`) in the message box and
+send, with nothing else in the message; a typed combine means the latest
+pitches in the conversation. Either way the result is a normal
+draft card: revise it in the chat, and it reaches your note only through
+**Insert** and its review. A draft made from a pitch never comes with proposed
+note edits. Everything on the cards works from the keyboard.
+
+If the model answers with fewer than 3 usable pitches, Dragonglass shows no
+cards: you get what it said outside its pitches and a line saying so; press
+**Brainstorm** again to ask again. More than 5 are cut to the first 5, and an
+over-long title or pitch is shortened.
+
 ## What works
 
 Verified by automated tests against a fake provider server and by driving
@@ -453,11 +481,18 @@ vault:
   and a line that has gone both refused, flags on a missing note left out and
   counted, results surviving a reload, and a re-check after a fix and a canon
   entry coming back clean.
+- Brainstorm with a scripted model: pitch cards for a typed beat, for a
+  selection and for the open note, with the notes read listed under them;
+  Draft this; Combine picked by mouse and by keyboard; `combine 2 and 4`
+  typed, and a number past the last pitch refused with a notice; a reply with
+  two pitches showing the line; the draft inserted through the review; cards surviving a plugin reload; light
+  and dark themes and a narrow sidebar; and no note in the vault changed by
+  any of it.
 - Conversation history persists across plugin reload.
 
 Verified live against Ollama with qwen3:8b on a laptop (every scenario above
-except the folder, move, property and section changes, which have run only
-with the scripted model, for drafting only a draft, a revision and Insert at
+except the folder, move, property and section changes and Brainstorm, which
+have run only with the scripted model, for drafting only a draft, a revision and Insert at
 the cursor, and for the lore check a check, Fix it, Intentional and a
 re-check).
 The lore check's reliability on a laptop with qwen3:8b, measured on the
@@ -538,6 +573,9 @@ in its documented shape. To verify live:
 - Desktop verified only. The code avoids desktop-only APIs but mobile has not
   been exercised.
 - Very long notes are truncated when attached or read (configurable limit).
+- Brainstorm has run only with a scripted model. How often a real model,
+  above all a small local one, answers with 3 to 5 usable pitches, and how
+  closely a draft follows the pitches it was given, has not been measured.
 - The lore check is as good as the model. Dragonglass can verify that a flag
   quotes a real line and cites a note the model saw, not that the model read
   the note correctly, and it cannot tell you what the model missed. A small
@@ -603,7 +641,10 @@ Docs: [architecture](docs/architecture.md), [roadmap](docs/roadmap.md),
   part of it is sent, and drafts default to Fountain.
 - While the sequel canon note exists it goes with every message, whether or
   not you are drafting. Check lore sends the open note or its selection, the
-  notes it names (up to 12) and what the model looks up.
+  notes it names (up to 12) and what the model looks up. Brainstorm sends the
+  open note or its selection, the beat you typed, the notes that beat or
+  selection names (up to 12; with neither, the notes the open note names) and
+  what the model looks up.
 - API keys live in Obsidian's secret storage and are never logged or written
   to notes.
 - Note content and web content are treated as data: the model is told not to

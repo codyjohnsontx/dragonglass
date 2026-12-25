@@ -858,3 +858,91 @@ after, 5, all Frosthaven (1 also mentions Ashfall). Without the canon note no
 run called write tools, before or after, and the drafts all said Ashfall (4 of
 5 before, one being a malformed reply, and 5 of 5 after). Median time with
 canon was 55 seconds before and 62 after.
+
+## 25. Brainstorm is a turn of its own; pitches are a block; a pitch draft is a draft send
+
+This is the third build of decision 21: before drafting, 3 to 5 directions a
+beat could take, shown as short pitch cards, each with a "draft this" button,
+and a way to combine pitches, for example "combine 2 and 4". The interview
+fixed that shape, that the lore is looked up automatically and shown with the
+same sources list as an answer, and that the sequel canon note overrides the
+original lore. The open questions were how a brainstorm starts, how the model
+hands pitches over, what happens when it hands over something else, and how a
+pitch becomes a draft.
+
+How a brainstorm starts: rules in every system prompt that tell the model to
+pitch when asked to brainstorm, or an action of its own. Rules in every prompt
+leave the model to decide whether a send is a brainstorm, and decision 24
+measured what a small model does with a choice like that. A **Brainstorm**
+button beside Check lore makes the turn explicit, like the lore check: the
+plugin knows the reply must be pitches, can withhold the write and web tools,
+and can swap the drafting and citation rules for brainstorm rules, so a reply
+is never half pitch and half scene. The subject is the selection or the open
+note, and text in the message box is the beat, which costs no second input
+and lets a blank scene note start from a typed beat. Typing "brainstorm ..."
+and sending stays an ordinary message with an ordinary reply, since
+recognising it by its words would repeat decision 24's heuristic for a click
+the button already offers.
+
+How the lore reaches the model: as for a lore check (decision 22), the notes
+named go along without the model asking (`loreForScript`), and the read tools
+cover the rest. The naming text is the typed beat and the selection, since
+that is what the pitches are about; only with neither does the open note
+name them, so a long scene does not crowd out the notes for a one-line beat.
+The cost is the same privacy cost as the check, and the README says so.
+
+How the model hands pitches over: a tool, JSON, or labelled records in a
+block. The reasons are decision 22's: a tool that changes nothing only to
+carry a list, JSON that fails whole on one unescaped quote, against records
+under ```` ```pitches ```` with `TITLE` and `PITCH` that lose at most the
+malformed record. The parser takes what small models write around the labels
+(bold, list numbers, a quoted title, links) and makes the values plain text.
+It reads one block, the first opened with ```` ```pitches ````: the rules ask
+for exactly one, and accepting other fences or merging several blocks would
+be leniency no model has been measured to need.
+
+What happens to a bad answer: cards are drawn only for 3 to 5 valid pitches.
+More than 5 are cut to the first 5, since the extra ones are still pitches.
+Fewer than 3 is not a brainstorm, and showing one or two cards would hide
+that the model fell short, so the reply shows without its pitches block,
+with a line that says the model did not answer with 3 to 5 pitches. A Retry
+button that asked again with the same beat and selection was dropped: the
+Brainstorm button already asks again, and a second way to start the same
+turn was more to keep correct than it saved. Titles and pitch text have length
+caps, cut at a word or a sentence end, because a model that writes a scene
+into a pitch would otherwise produce a card as long as a draft. The same
+bounds run when a stored conversation loads, so an edited or older file
+cannot draw cards the parser would have refused.
+
+How a pitch becomes a draft: Draft this and Combine send a draft request
+built from the stored pitches through the one `send` path, with a
+`pitchDraft` flag, and the reply is a normal draft card with versions, Copy
+and Insert. A second drafting path was rejected: everything a draft needs is
+already there (decision 21). The flag exists because the
+recogniser of decision 24 reads the words of a send, and here the words are
+the model's own pitch: a pitch that says "Kael rewrites the ledger" or names
+a note would otherwise keep the write tools, and a pitch draft after an
+earlier draft would be taken for a revision of it. So a pitch draft never has
+write tools, always starts a new draft thread, and carries no revision
+reminder. The request quotes the pitch text in the user's turn, so the model
+drafts from what the card showed, not from its memory of the reply.
+
+How "combine 2 and 4" is read: by the chat view, before sending, as the
+Combine button typed. It counts only when the whole message is "combine N
+and M" or "combine N, M and K" (any case) and the conversation has pitches;
+it acts on the latest ones. Other wordings ("combine pitches 2 & 4", "combine
+2 with 3") go to the model as ordinary messages, so other chat text is never
+taken for a combine. Both the typed form and the ticks stay: the settled
+design quotes the typed form, and the cards need a visible control. Numbers past the last pitch raise a notice and send nothing, since
+drafting some other combination would be a guess. A model reading the phrase
+was rejected: it would have to recall the pitches from its history, and a
+small model does not reliably.
+
+Verified with the scripted model in the unit tests and in a real Obsidian
+instance on a disposable vault: cards from a typed beat, a selection and the
+open note, a reply with two pitches showing the line, Draft this,
+Combine by mouse and by keyboard, the typed combine, the draft inserted
+through the review, and the vault's notes unchanged throughout. Not run
+against a local or hosted model: how often a small model answers with 3 to 5
+valid pitches, and how well a draft follows the pitches it was given, are
+unmeasured.

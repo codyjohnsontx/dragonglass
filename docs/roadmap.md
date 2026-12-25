@@ -72,7 +72,7 @@ without redesigning the provider or tool architecture.
   rewrite with earlier versions a click away in the card; Insert puts the
   version shown over the selection or at the cursor of the open note through
   the normal review; an optional script folder keeps script pages out of lore
-  searches. Build 3 follows below.
+  searches.
 - **Writing assistant, build 2: lore check.** Check lore in the chat checks
   the open note or its selection against the vault for contradictions of
   relationships, timeline and voice. The notes the script names go with the
@@ -98,12 +98,22 @@ without redesigning the provider or tool architecture.
   comes with proposed note edits; phrasings it misses keep the tools as before
   (decision 24).
 
+- **Writing assistant, build 3: brainstorm cards.** Brainstorm in the chat
+  pitches 3 to 5 directions for a beat before drafting: for the open note,
+  its selection, or a beat typed in the message box. The notes the beat names
+  go with it, the canon note overrides the lore, and what was read is listed
+  under the cards. Each pitch is a card with a short title, a sentence or two
+  and Draft this; ticking two or more cards, or typing "combine 2 and 4" or
+  "combine 1, 3 and 5", drafts one scene from the combination. Either is an ordinary draft, without
+  write tools, that reaches a note only through Insert and its review. A reply
+  without 3 to 5 valid pitches shows a plain message and a line saying so,
+  never partial cards. Run with a scripted model only, not yet against a real one
+  (decision 25).
+
 ## Next
 
-1. **Writing assistant, build 3: brainstorm cards**: 3 to 5 short pitch
-   cards for a beat before drafting, each with a "draft this" button, and a
-   way to combine pitches ("combine 2 and 4"). Punch-up and reader notes come
-   after these.
+1. **Writing assistant, after the three builds**: punch-up of a draft's lines
+   and reader notes on a scene.
 2. **Review outcome to the model**: tell the model on the next turn which of
    its proposals were approved, rejected or undone, so it does not assume a
    change it proposed was made. Today it learns only that the user must

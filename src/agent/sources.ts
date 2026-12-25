@@ -1,4 +1,5 @@
 import type { StoredMessage } from '../persistence/conversation';
+import { shownReply } from './brainstorm';
 import { baseName } from '../vault/paths';
 import { ChangeProposal, touchedPaths } from '../vault/proposals';
 
@@ -18,7 +19,8 @@ import { ChangeProposal, touchedPaths } from '../vault/proposals';
  * tools showed the model, so the notes that shaped a scene are shown
  * whether or not the model named them. A lore check always lists what was
  * sent and read, since what it was checked against is the point and a link in
- * its records may be a flag that was left out.
+ * its records may be a flag that was left out. So does a brainstorm that gave
+ * pitches: its reply is the cards, so what was pulled in for them is the list.
  *
  * Tools report what they showed as `Source`s on their result; the chat view
  * calls `answerSources` on the stored conversation to build the lists.
@@ -70,10 +72,10 @@ export interface WebEntry {
 }
 
 export interface AnswerSources {
-	/** Cited notes in citation order; for a draft that cites none and for a lore check, the notes the turn showed (see `readFor`). */
+	/** Cited notes in citation order; for a draft that cites none, a lore check and a brainstorm's pitches, the notes the turn showed (see `readFor`). */
 	vault: VaultEntry[];
-	/** `vault` lists what the turn showed the model instead of citations: a draft that cited none, or any lore check. */
-	readFor?: 'draft' | 'check';
+	/** `vault` lists what the turn showed the model instead of citations: a draft that cited none, any lore check, or a brainstorm that gave pitches. */
+	readFor?: 'draft' | 'check' | 'pitches';
 	/** Cited web pages in number order. */
 	web: WebEntry[];
 	/** Web sources shown so far in the conversation, for turning [web N] markers into links. */
@@ -167,7 +169,8 @@ export function sanitizeSources(raw: unknown): Source[] {
  * are in its block), lists the notes this turn's tool results showed, in the
  * order shown, minus notes the turn proposed changing, each with the status
  * the same rules give a cited note; a lore check adds the notes sent with it
- * and the notes its reply records as read by its second check.
+ * and the notes its reply records as read by its second check, and a
+ * brainstorm that gave pitches adds the notes sent with it.
  */
 export function answerSources(
 	messages: StoredMessage[],
@@ -232,13 +235,15 @@ export function answerSources(
 			if (!historyRecorded) return 'unchecked';
 			return sent || shown ? 'excerpt' : 'unread';
 		};
-		const list = buildList(assistants.map((a) => a.content).join('\n\n'), status, proposed, web, resolve);
-		const readFor = assistants.some((a) => a.loreCheck) ? 'check' : assistants.some((a) => a.draft) ? 'draft' : null;
+		const list = buildList(assistants.map(shownReply).join('\n\n'), status, proposed, web, resolve);
 		const check = assistants.find((a) => a.loreCheck)?.loreCheck;
-		if (check) list.vault = [];
+		const pitched = assistants.find((a) => a.brainstorm && a.brainstorm.pitches.length > 0)?.brainstorm;
+		const readFor = check ? 'check' : pitched ? 'pitches' : assistants.some((a) => a.draft) ? 'draft' : null;
+		// Its reply is a card, not prose that cites: everything sent or read but the script itself counts, the notes it names included.
+		const sent = check ?? pitched;
+		if (sent) list.vault = [];
 		if (list.vault.length === 0 && readFor) {
-			// A lore check is also sent the notes the script names; everything sent or read but the script itself counts.
-			const read = check ? [...turnContext.keys(), ...turnTools].filter((p) => p !== check.scriptPath) : [...turnTools];
+			const read = sent ? [...turnContext.keys(), ...turnTools].filter((p) => p !== sent.scriptPath) : [...turnTools];
 			for (const shown of new Set(read)) {
 				if (proposed.has(shown)) continue;
 				const path = resolve(shown);

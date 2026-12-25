@@ -32,6 +32,10 @@
  *                                             lines of Script/Scene 13.md (e2e vault) are in the message's context,
  *                                             with one more flag that cites a note that does not exist (the second
  *                                             check of a lore check sends the same message and gets the same reply)
+ *   brainstorm directions for <subject>    -> read_note on Places/Ashfall.md, then a ```pitches block of four pitches drawn from
+ *                                             the e2e vault lore; with `thin` in the subject two pitches, too few for cards
+ *   Draft the scene for this pitch: / Draft one scene that combines pitches <numbers>:
+ *                                          -> search_notes, then the `draft` reply, naming the pitches' titles
  *   read these lore flags against the notes they cite
  *                                          -> a ```verify block: CONTRADICTS for every flag listed
  *   test these lore flags against the sequel canon note
@@ -370,6 +374,16 @@ function plan(messages, toolsAvailable) {
 			text: `Kael is the exiled captain of the Ember Guard and distrusts the Council [web ${n}]. Ashfall's history is long [web ${n + 1}].\n\nI'd suggest leaning on his distrust in the scene.`,
 		};
 	}
+	if (/^brainstorm directions for /i.test(text)) {
+		if (!noTools && stage === 0) return { tool: { name: 'read_note', args: { path: 'Places/Ashfall.md' } } };
+		return { text: pitchesReply(/\bthin\b/i.test(text) ? 2 : 4) };
+	}
+	// Draft this and Combine put the pitches on the lines after the request, so the request is not the last line.
+	if ((m = /^Draft (?:the scene for this pitch|one scene that combines pitches [\d, and]+):\n([\s\S]+)$/m.exec(user))) {
+		const titles = [...m[1].matchAll(/^(?:\d+\. )?([^:\n]+): \S/gm)].map((t) => `"${t[1]}"`);
+		if (!noTools && stage === 0) return { tool: { name: 'search_notes', args: { query: 'Kael Mira Ashfall' } } };
+		return { text: draftReply('draft', titles.join(' and '), null) };
+	}
 	if ((m = /^draft\s+linked\s+(.+)/i.exec(text))) return { text: draftReply('draft', m[1], null, true) };
 	if ((m = /^draft\s+(new\s+)?(.+)/i.exec(text))) {
 		const [, fresh, subject] = m;
@@ -430,6 +444,18 @@ function loreReply(context) {
 	];
 	const records = flags.filter(([line]) => context.includes(line)).map(([line, says, note, fix]) => `LINE: ${line}\nVAULT: ${says}\nNOTE: ${note}\nFIX: ${fix}`);
 	return `\`\`\`lore\n${records.join('\n\n')}\n\`\`\``;
+}
+
+/** The first `count` of four directions for the e2e vault's Kael and Mira, in the record format the brainstorm rules ask for. */
+function pitchesReply(count) {
+	const pitches = [
+		['The order she never delivers', 'Mira carries the Council\'s order to arrest Kael and burns it at the watchtower before he can read it. He learns what she gave up only when the scouts come for her.'],
+		['Ash on the ledger', 'Kael finds his name struck from the Ember Guard rolls in the Ashfall archive. He confronts Mira, who signed the page.'],
+		['The recruits choose', 'The recruits overhear that the Council wants Kael gone and bar the barracks door themselves. Kael has to talk his own soldiers down.'],
+		['Back through the old gates', 'Kael walks out through the old gates at dawn, alone, and Mira follows without telling the Council. Neither says why.'],
+	];
+	const records = pitches.slice(0, count).map(([title, pitch]) => `TITLE: ${title}\nPITCH: ${pitch}`);
+	return `\`\`\`pitches\n${records.join('\n\n')}\n\`\`\``;
 }
 
 /** One verdict row per FLAG in a lore pass's message, `verdict` deciding from the flag's LINE, in the block the pass asks for. */
