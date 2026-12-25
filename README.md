@@ -423,15 +423,17 @@ drafts. The notes used are listed under **Read for these pitches**.
 Each pitch is a card with a short title and a sentence or two. **Draft this**
 drafts the scene for that pitch. To merge pitches, tick **Combine** on two or
 more cards and press the button that appears under them ("Combine 2 and 4"),
-or type `combine 2 and 4` in the message box and send; a typed combine means
-the latest pitches in the conversation. Either way the result is a normal
+or type `combine 2 and 4` (or `combine 1, 3 and 5`) in the message box and
+send, with nothing else in the message; a typed combine means the latest
+pitches in the conversation. Either way the result is a normal
 draft card: revise it in the chat, and it reaches your note only through
 **Insert** and its review. A draft made from a pitch never comes with proposed
 note edits. Everything on the cards works from the keyboard.
 
 If the model answers with fewer than 3 usable pitches, Dragonglass shows no
-cards: you get a line saying so and **Retry**, which asks again. More than 5
-are cut to the first 5, and an over-long title or pitch is shortened.
+cards: you get what it said outside its pitches and a line saying so; press
+**Brainstorm** again to ask again. More than 5 are cut to the first 5, and an
+over-long title or pitch is shortened.
 
 ## What works
 
@@ -483,8 +485,7 @@ vault:
   selection and for the open note, with the notes read listed under them;
   Draft this; Combine picked by mouse and by keyboard; `combine 2 and 4`
   typed, and a number past the last pitch refused with a notice; a reply with
-  two pitches showing the line and Retry, and Retry bringing the cards; the
-  draft inserted through the review; cards surviving a plugin reload; light
+  two pitches showing the line; the draft inserted through the review; cards surviving a plugin reload; light
   and dark themes and a narrow sidebar; and no note in the vault changed by
   any of it.
 - Conversation history persists across plugin reload.

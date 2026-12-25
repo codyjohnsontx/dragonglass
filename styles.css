@@ -1028,8 +1028,7 @@ button.dg-chip {
 }
 
 .dg-pitch-draft,
-.dg-pitch-combine,
-.dg-pitch-retry {
+.dg-pitch-combine {
 	height: auto;
 	padding: 0 var(--size-4-2);
 	line-height: 1.8;
@@ -1060,12 +1059,8 @@ button.dg-chip {
 	display: none;
 }
 
-/* A brainstorm that gave too few pitches: one line and Retry under the reply. */
+/* A brainstorm that gave too few pitches: one line under the reply. */
 .dg-pitches-failed {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--size-4-2);
 	margin-top: var(--size-2-2);
 	color: var(--text-warning);
 	font-size: var(--font-ui-small);

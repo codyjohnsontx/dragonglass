@@ -33,8 +33,7 @@
  *                                             with one more flag that cites a note that does not exist (the second
  *                                             check of a lore check sends the same message and gets the same reply)
  *   brainstorm directions for <subject>    -> read_note on Places/Ashfall.md, then a ```pitches block of four pitches drawn from
- *                                             the e2e vault lore; with `thin` in the subject two pitches, too few for cards,
- *                                             the first time the conversation asks it and four when it is asked again (Retry)
+ *                                             the e2e vault lore; with `thin` in the subject two pitches, too few for cards
  *   Draft the scene for this pitch: / Draft one scene that combines pitches <numbers>:
  *                                          -> search_notes, then the `draft` reply, naming the pitches' titles
  *   read these lore flags against the notes they cite
@@ -377,8 +376,7 @@ function plan(messages, toolsAvailable) {
 	}
 	if (/^brainstorm directions for /i.test(text)) {
 		if (!noTools && stage === 0) return { tool: { name: 'read_note', args: { path: 'Places/Ashfall.md' } } };
-		const asked = messages.filter((msg) => msg.role === 'user' && String(msg.content ?? '').endsWith(text)).length;
-		return { text: pitchesReply(/\bthin\b/i.test(text) && asked < 2 ? 2 : 4) };
+		return { text: pitchesReply(/\bthin\b/i.test(text) ? 2 : 4) };
 	}
 	// Draft this and Combine put the pitches on the lines after the request, so the request is not the last line.
 	if ((m = /^Draft (?:the scene for this pitch|one scene that combines pitches [\d, and]+):\n([\s\S]+)$/m.exec(user))) {

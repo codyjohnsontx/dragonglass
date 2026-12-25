@@ -897,14 +897,18 @@ carry a list, JSON that fails whole on one unescaped quote, against records
 under ```` ```pitches ```` with `TITLE` and `PITCH` that lose at most the
 malformed record. The parser takes what small models write around the labels
 (bold, list numbers, a quoted title, links) and makes the values plain text.
+It reads one block, the first opened with ```` ```pitches ````: the rules ask
+for exactly one, and accepting other fences or merging several blocks would
+be leniency no model has been measured to need.
 
 What happens to a bad answer: cards are drawn only for 3 to 5 valid pitches.
 More than 5 are cut to the first 5, since the extra ones are still pitches.
 Fewer than 3 is not a brainstorm, and showing one or two cards would hide
-that the model fell short, so the reply shows without its pitches blocks,
-with a line that says the model did not answer with 3 to 5 pitches and
-Retry. Retry is a new turn, not a replacement, so the conversation keeps what
-happened and the usage line stays honest. Titles and pitch text have length
+that the model fell short, so the reply shows without its pitches block,
+with a line that says the model did not answer with 3 to 5 pitches. A Retry
+button that asked again with the same beat and selection was dropped: the
+Brainstorm button already asks again, and a second way to start the same
+turn was more to keep correct than it saved. Titles and pitch text have length
 caps, cut at a word or a sentence end, because a model that writes a scene
 into a pitch would otherwise produce a card as long as a draft. The same
 bounds run when a stored conversation loads, so an edited or older file
@@ -924,16 +928,19 @@ reminder. The request quotes the pitch text in the user's turn, so the model
 drafts from what the card showed, not from its memory of the reply.
 
 How "combine 2 and 4" is read: by the chat view, before sending, as the
-Combine button typed. It counts only when the whole message is a combine of
-two or more numbers and the conversation has pitches; it acts on the latest
-ones. Numbers past the last pitch raise a notice and send nothing, since
+Combine button typed. It counts only when the whole message is "combine N
+and M" or "combine N, M and K" (any case) and the conversation has pitches;
+it acts on the latest ones. Other wordings ("combine pitches 2 & 4", "combine
+2 with 3") go to the model as ordinary messages, so other chat text is never
+taken for a combine. Both the typed form and the ticks stay: the settled
+design quotes the typed form, and the cards need a visible control. Numbers past the last pitch raise a notice and send nothing, since
 drafting some other combination would be a guess. A model reading the phrase
 was rejected: it would have to recall the pitches from its history, and a
 small model does not reliably.
 
 Verified with the scripted model in the unit tests and in a real Obsidian
 instance on a disposable vault: cards from a typed beat, a selection and the
-open note, a reply with two pitches showing the line and Retry, Draft this,
+open note, a reply with two pitches showing the line, Draft this,
 Combine by mouse and by keyboard, the typed combine, the draft inserted
 through the review, and the vault's notes unchanged throughout. Not run
 against a local or hosted model: how often a small model answers with 3 to 5

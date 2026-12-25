@@ -102,7 +102,7 @@ src/
     draft-card.ts         The draft card: version stepper, Copy, Insert into
                           the open note, and the insert's review.
     brainstorm-card.ts    The pitch cards: Draft this, the Combine ticks and
-                          button, and the Retry row for a reply with too few
+                          button, and the line under a reply with too few
                           pitches.
     proposal-card.ts      Review card with approve/reject/revert (a diff, or
                           the property values, move or new folder), and the
@@ -456,15 +456,16 @@ to 5 directions that differ in what happens, fit the lore, follow the canon
 note where it differs, and do not draft.
 
 The model answers with one fenced block opened with ```` ```pitches ````, one
-record per direction: `TITLE` and `PITCH`. `parsePitches` reads every such
-block in the reply and bounds what it keeps: a record needs both fields, a
+record per direction: `TITLE` and `PITCH`. `parsePitches` reads the first
+such block in the reply, and no block under another fence, and bounds what it
+keeps (`boundPitches`): a record needs both fields, a
 repeated title counts once, a title is cut to 80 characters at a word and a
 pitch to 400 at a sentence end, links and emphasis become plain text, and
 only the first 5 are kept. Fewer than 3 valid records, no block or an
 unterminated block is no result. At `assistant_end` `core` stores the result
-on the assistant message as `brainstorm: { scriptPath, beat, pitches }`, with
-`pitches` empty for no result; a turn stopped before its reply ends stores
-no record. `content` keeps the whole reply for the model's history, and
+on the assistant message as `brainstorm: { scriptPath, pitches }`, with
+`pitches` empty for no result; a turn stopped before its reply ends keeps no
+record (the `cancelled` error removes it), so it shows as written. `content` keeps the whole reply for the model's history, and
 `sanitizeConversation` applies the same bounds to a stored record on load.
 
 `ui/brainstorm-card.ts` renders a result in place of the reply: a header,
@@ -479,11 +480,9 @@ cards, headed "Read for these pitches", is everything sent or read but the
 script.
 
 A reply with no result shows no cards: what the model wrote outside its
-pitches blocks (`withoutPitchBlocks`) stays as a plain reply, followed by a
-line saying the model did not answer with 3 to 5 pitches and, on the
-conversation's last turn, **Retry**. Retry (`core.retryBrainstorm`) is a new
-turn with the same request: the same note read as it is now, the same typed
-beat from the record and the same selection from the turn's user message.
+pitches block (`withoutPitchBlock`) stays as a plain reply, followed by a
+line saying the model did not answer with 3 to 5 pitches. Asking again is
+another Brainstorm.
 
 **Draft this** and **Combine** call `core.draftPitches`, which builds the
 request from the stored pitches (`pitchDraftRequest`: the pitch's title and
@@ -494,7 +493,8 @@ write tools whatever the pitch says, the draft starts a new thread even when
 the model does not write `draft new`, and no earlier draft is repeated as a
 revision reminder. The view sends it with the context the composer would
 send, so the draft matches the open note's format and Insert works as for any
-draft. Typing "combine 2 and 4" in the message box (`parseCombine`) does what
+draft. Typing "combine 2 and 4" or "combine 1, 3 and 5" in the message box,
+in any case and with nothing else in the message (`parseCombine`), does what
 the Combine button does, on the latest pitches in the conversation
 (`latestPitches`); numbers past the last pitch raise a notice and send
 nothing, and without pitches in the conversation the words go as a normal

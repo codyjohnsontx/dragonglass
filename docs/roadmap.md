@@ -103,11 +103,11 @@ without redesigning the provider or tool architecture.
   its selection, or a beat typed in the message box. The notes the beat names
   go with it, the canon note overrides the lore, and what was read is listed
   under the cards. Each pitch is a card with a short title, a sentence or two
-  and Draft this; ticking two or more cards, or typing "combine 2 and 4",
-  drafts one scene from the combination. Either is an ordinary draft, without
+  and Draft this; ticking two or more cards, or typing "combine 2 and 4" or
+  "combine 1, 3 and 5", drafts one scene from the combination. Either is an ordinary draft, without
   write tools, that reaches a note only through Insert and its review. A reply
-  without 3 to 5 valid pitches shows a plain message and Retry, never partial
-  cards. Run with a scripted model only, not yet against a real one
+  without 3 to 5 valid pitches shows a plain message and a line saying so,
+  never partial cards. Run with a scripted model only, not yet against a real one
   (decision 25).
 
 ## Next

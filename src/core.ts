@@ -260,7 +260,7 @@ export class DragonglassCore {
 						// A brainstorm was told not to draft: a draft block in its reply is not a draft, and the reply is one that gave no pitches.
 						const draft = storm ? null : parseDraft(ev.content);
 						if (draft) current.draft = { thread: threadForDraft(conv.messages, draft.fresh || opts.pitchDraft === true, newId), text: draft.text };
-						if (storm && ev.toolCalls.length === 0 && !opts.signal.aborted) current.brainstorm = { scriptPath: storm.path, ...(storm.beat ? { beat: storm.beat } : {}), pitches: parsePitches(ev.content) ?? [] };
+						if (storm && ev.toolCalls.length === 0) current.brainstorm = { scriptPath: storm.path, pitches: parsePitches(ev.content) ?? [] };
 						const issues = lore && ev.toolCalls.length === 0 ? parseLoreBlock(ev.content) : null;
 						if (lore && issues) {
 							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
@@ -295,8 +295,10 @@ export class DragonglassCore {
 				}
 				case 'error':
 					if (current) {
-						if (ev.error.kind === 'cancelled') current.interrupted = true;
-						else current.error = ev.error.userMessage();
+						if (ev.error.kind === 'cancelled') {
+							current.interrupted = true;
+							delete current.brainstorm;
+						} else current.error = ev.error.userMessage();
 					} else {
 						conv.messages.push({
 							id: newId(),
@@ -460,17 +462,6 @@ export class DragonglassCore {
 	/** Brainstorm: a read-only turn on `subject`; the pitches land on the reply as a `BrainstormRecord`. */
 	async brainstorm(conv: Conversation, subject: BrainstormSubject, context: ContextItem[], opts: TurnOptions): Promise<void> {
 		await this.send(conv, { ...opts, text: brainstormRequest(subject), context, activePath: subject.path, brainstorm: subject });
-	}
-
-	/** Retry: ask again what the brainstorm that ended in reply `messageId` asked, reading the note as it is now. */
-	async retryBrainstorm(conv: Conversation, messageId: string, opts: TurnOptions): Promise<void> {
-		const at = conv.messages.findIndex((m) => m.id === messageId);
-		const record = conv.messages[at]?.brainstorm;
-		if (!record) throw new ProposalError('That brainstorm is no longer in this conversation.');
-		// The selection it was asked about is on the turn's user message, where the chat shows it.
-		const asked = conv.messages.slice(0, at).reverse().find((m) => m.role === 'user');
-		const { subject, context } = await this.brainstormSubject({ path: record.scriptPath, selection: asked?.context?.selection ?? null }, record.beat ?? '');
-		await this.brainstorm(conv, subject, context, opts);
 	}
 
 	/**

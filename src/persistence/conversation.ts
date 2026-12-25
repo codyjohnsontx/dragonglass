@@ -53,8 +53,8 @@ export interface StoredMessage {
 	loreCheck?: LoreCheckRecord;
 	/**
 	 * On the reply that ends a brainstorm: the pitches it gave. Shown as pitch
-	 * cards, or with too few pitches as a plain reply with Retry; `content`
-	 * still holds the whole reply for the model.
+	 * cards, or with too few pitches as a plain reply; `content` still holds
+	 * the whole reply for the model.
 	 */
 	brainstorm?: BrainstormRecord;
 	/**
@@ -252,7 +252,7 @@ function sanitizeLoreCheck(m: StoredMessage): StoredMessage {
 	};
 }
 
-/** Drop a malformed brainstorm; one left with too few pitches keeps none, so it shows as a plain reply with Retry and never as a short row of cards. */
+/** Drop a malformed brainstorm; one left with too few pitches keeps none, so it shows as a plain reply and never as a short row of cards. */
 function sanitizeBrainstorm(m: StoredMessage): StoredMessage {
 	const b = m.brainstorm as unknown;
 	if (b === undefined) return m;
@@ -264,7 +264,6 @@ function sanitizeBrainstorm(m: StoredMessage): StoredMessage {
 		...m,
 		brainstorm: {
 			scriptPath: r['scriptPath'],
-			...(typeof r['beat'] === 'string' && r['beat'] ? { beat: r['beat'] } : {}),
 			pitches,
 		},
 	};

@@ -78,27 +78,12 @@ export function renderBrainstormCard(container: HTMLElement, opts: BrainstormCar
 	drawFooter();
 }
 
-export interface BrainstormRetryOptions {
-	/** Offer Retry: only on the conversation's last turn, since a later turn has moved on. */
-	canRetry: boolean;
-	busy: boolean;
-	retry: () => void;
-}
-
-/** Under a brainstorm reply that held too few pitches for cards: one line saying so, and Retry. */
-export function renderBrainstormRetry(parent: HTMLElement, opts: BrainstormRetryOptions): void {
-	const row = parent.createDiv({ cls: 'dg-pitches-failed' });
-	row.createSpan({ text: `The model did not answer with ${MIN_PITCHES} to ${MAX_PITCHES} pitches.` });
-	if (!opts.canRetry) return;
-	const retry = row.createEl('button', { cls: 'dg-pitch-retry', text: 'Retry', attr: { 'aria-label': 'Ask for the pitches again' } });
-	retry.disabled = opts.busy;
-	retry.addEventListener('click', () => {
-		retry.disabled = true;
-		opts.retry();
-	});
+/** Under a brainstorm reply that held too few pitches for cards: one line saying so. */
+export function renderBrainstormFailed(parent: HTMLElement): void {
+	parent.createDiv({ cls: 'dg-pitches-failed', text: `The model did not answer with ${MIN_PITCHES} to ${MAX_PITCHES} pitches.` });
 }
 
 /** Hold or release every pitch action under `root`: a turn began or ended while the cards stayed on screen. */
 export function setPitchActionsBusy(root: HTMLElement, busy: boolean): void {
-	root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.dg-pitches button, .dg-pitches input, .dg-pitch-retry').forEach((c) => (c.disabled = busy));
+	root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.dg-pitches button, .dg-pitches input').forEach((c) => (c.disabled = busy));
 }

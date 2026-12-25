@@ -13,7 +13,7 @@ import { baseName } from '../vault/paths';
  * records out at the end of the turn, bounds them and wants 3 to 5; `core`
  * stores the result on the assistant message as a `BrainstormRecord`. With 3
  * to 5 pitches the chat shows them as cards; with fewer it shows what the
- * model said around its block as a plain reply, a line saying so and Retry.
+ * model said around its block as a plain reply and a line saying so.
  *
  * Draft this and Combine do not draft anything themselves: they send a draft
  * request built from the chosen pitches (`pitchDraftRequest`) through the
@@ -34,9 +34,7 @@ export interface Pitch {
 export interface BrainstormRecord {
 	/** The note the pitches are for. */
 	scriptPath: string;
-	/** What the user typed with the request, when they did; Retry sends it again. */
-	beat?: string;
-	/** 3 to 5 pitches, or none when the reply held too few: the chat then shows a plain reply with Retry. */
+	/** 3 to 5 pitches, or none when the reply held too few: the chat then shows a plain reply and a line saying so. */
 	pitches: Pitch[];
 }
 
@@ -59,7 +57,7 @@ export const MAX_PITCH_CHARS = 400;
 
 type PitchField = 'title' | 'pitch';
 
-const OPEN_FENCE = /^```pitch(?:es)?\s*$/i;
+const OPEN_FENCE = /^```pitches\s*$/i;
 const CLOSE_FENCE = '```';
 /** `TITLE:` or `PITCH:` as models write them: numbered, in a list, bold, in any case. */
 const FIELD = /^[\s>*_#-]*(?:\d+[.)]\s*)?[*_]*(title|pitch)[*_]*\s*:[*_]*\s*(.*)$/i;
@@ -67,26 +65,24 @@ const FIELD = /^[\s>*_#-]*(?:\d+[.)]\s*)?[*_]*(title|pitch)[*_]*\s*:[*_]*\s*(.*)
 /**
  * The pitches of a reply, or null when it does not hold `MIN_PITCHES` of
  * them: no block, an unterminated one (a stopped turn) or too few records
- * with both a title and a pitch. Models told to write one block can split
- * their records over several, so all count. A record starts at its TITLE and
- * a field runs on to the next label, so a wrapped sentence loses nothing. A
+ * with both a title and a pitch. Only the reply's first pitches block is
+ * read, the one block the rules ask for. A record starts at its TITLE and a
+ * field runs on to the next label, so a wrapped sentence loses nothing. A
  * repeated title is the same direction twice and counts once; past
  * `MAX_PITCHES` the rest are dropped.
  */
 export function parsePitches(content: string): Pitch[] | null {
 	const lines = content.split(/\r?\n/);
-	const records: Array<Partial<Record<PitchField, string>>> = [];
-	let found = false;
-	for (let open = 0; open < lines.length; open++) {
-		if (!OPEN_FENCE.test(lines[open]!)) continue;
-		const close = lines.findIndex((l, i) => i > open && l.trimEnd() === CLOSE_FENCE);
-		if (close < 0) return null;
-		found = true;
-		records.push(...blockRecords(lines.slice(open + 1, close)));
-		open = close;
-	}
-	if (!found) return null;
-	return boundPitches(records.map((r) => ({ title: r.title ?? '', text: r.pitch ?? '' })));
+	const block = pitchBlock(lines);
+	if (!block || block.close < 0) return null;
+	return boundPitches(blockRecords(lines.slice(block.open + 1, block.close)).map((r) => ({ title: r.title ?? '', text: r.pitch ?? '' })));
+}
+
+/** Where a reply's first pitches block is: its opening line and its closing line, `close` -1 for a block never closed; null without one. */
+function pitchBlock(lines: readonly string[]): { open: number; close: number } | null {
+	const open = lines.findIndex((l) => OPEN_FENCE.test(l));
+	if (open < 0) return null;
+	return { open, close: lines.findIndex((l, i) => i > open && l.trimEnd() === CLOSE_FENCE) };
 }
 
 /**
@@ -109,23 +105,15 @@ export function boundPitches(candidates: readonly Pitch[]): Pitch[] | null {
 }
 
 /**
- * A reply without its pitches blocks: what the chat shows of a brainstorm
- * that gave too few pitches. Records short of a set of cards are not shown as
- * raw text either; whatever else the model said is. A block never closed
- * goes to the end of the reply.
+ * A reply without the pitches block `parsePitches` reads: what the chat shows
+ * of a brainstorm that gave too few pitches. Records short of a set of cards
+ * are not shown as raw text either; whatever else the model said is. A block
+ * never closed goes to the end of the reply.
  */
-export function withoutPitchBlocks(content: string): string {
+export function withoutPitchBlock(content: string): string {
 	const lines = content.split(/\r?\n/);
-	const kept: string[] = [];
-	for (let i = 0; i < lines.length; i++) {
-		if (!OPEN_FENCE.test(lines[i]!)) {
-			kept.push(lines[i]!);
-			continue;
-		}
-		const close = lines.findIndex((l, j) => j > i && l.trimEnd() === CLOSE_FENCE);
-		if (close < 0) break;
-		i = close;
-	}
+	const block = pitchBlock(lines);
+	const kept = block ? [...lines.slice(0, block.open), ...(block.close < 0 ? [] : lines.slice(block.close + 1))] : lines;
 	return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -182,13 +170,13 @@ export function latestPitches(messages: readonly StoredMessage[]): { messageId: 
 	return null;
 }
 
-/** "combine 2 and 4", "combine pitches 1, 3 and 5", "combine 2 + 4": the whole message, nothing else in it. */
-const COMBINE = /^combine\s+(?:(?:the\s+)?(?:pitch(?:es)?|cards?|directions?|ideas?|options?|numbers?)\s+)?(\d+(?:\s*(?:,\s*and|,|&|\+|and|with)\s*\d+)+)\s*[.!]?$/i;
+/** "combine 2 and 4", "combine 1, 3 and 5": the whole message, nothing else in it. */
+const COMBINE = /^combine\s+(\d+(?:\s*,\s*\d+)*\s+and\s+\d+)$/i;
 
 /**
  * The pitch numbers a typed combine names, ascending, or null when the
- * message is not one: anything but the word, the numbers and what joins
- * them, or fewer than two different numbers. Whether the numbers exist is
+ * message is not one: anything but the word, the numbers, the commas and
+ * the "and" before the last, or fewer than two different numbers. Whether the numbers exist is
  * the caller's to check, against the pitches it has.
  */
 export function parseCombine(text: string): number[] | null {

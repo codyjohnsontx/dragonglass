@@ -10,7 +10,7 @@ import {
 	parsePitches,
 	Pitch,
 	pitchDraftRequest,
-	withoutPitchBlocks,
+	withoutPitchBlock,
 } from '../src/agent/brainstorm';
 import { buildSystemPrompt, ContextItem } from '../src/agent/context';
 import { draftVersions } from '../src/agent/drafting';
@@ -47,7 +47,7 @@ describe('parsePitches', () => {
 	it('does not count a record without a title or without a pitch', () => {
 		const reply = `\`\`\`pitches\n${record(PITCHES[0]!)}\n\nTITLE: Only a title\n\n${record(PITCHES[1]!)}\n\nPITCH: Only a pitch, joined to nothing.\n\`\`\``;
 		expect(parsePitches(reply)).toBeNull();
-		expect(parsePitches(`${reply}\n\n${block(PITCHES.slice(2, 3))}`)?.map((p) => p.title)).toEqual([PITCHES[0]!.title, PITCHES[1]!.title, PITCHES[2]!.title]);
+		expect(parsePitches(reply.replace('PITCH: Only a pitch, joined to nothing.', record(PITCHES[2]!)))?.map((p) => p.title)).toEqual([PITCHES[0]!.title, PITCHES[1]!.title, PITCHES[2]!.title]);
 	});
 
 	it('keeps the first five of a longer list', () => {
@@ -115,44 +115,50 @@ describe('parsePitches', () => {
 		]);
 	});
 
-	it('reads every pitches block of a reply', () => {
-		expect(parsePitches(`${block(PITCHES.slice(0, 2))}\n\nAnd two more:\n\n${block(PITCHES.slice(2))}`)).toEqual(PITCHES);
+	it('reads only the first pitches block of a reply', () => {
+		expect(parsePitches(`${block(PITCHES.slice(0, 2))}\n\nAnd two more:\n\n${block(PITCHES.slice(2))}`)).toBeNull();
+		expect(parsePitches(`${block(PITCHES.slice(0, 3))}\n\nOne more:\n\n${block(PITCHES.slice(3))}`)).toEqual(PITCHES.slice(0, 3));
+		expect(parsePitches(`${block(PITCHES)}\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toEqual(PITCHES);
 	});
 
-	it('takes a reply cut off inside a later block as no result', () => {
-		expect(parsePitches(`${block(PITCHES)}\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toBeNull();
+	it('reads no block but one opened with pitches', () => {
+		expect(parsePitches(block(PITCHES).replace('```pitches', '```pitch'))).toBeNull();
+		expect(parsePitches(block(PITCHES).replace('```pitches', '```'))).toBeNull();
+		expect(parsePitches(block(PITCHES).replace('```pitches', '```PITCHES'))).toEqual(PITCHES);
 	});
 });
 
-describe('withoutPitchBlocks', () => {
+describe('withoutPitchBlock', () => {
 	it('leaves what the model said around a block too short for cards, and nothing of the block', () => {
 		const short = block(PITCHES.slice(0, 2));
-		expect(withoutPitchBlocks(short)).toBe('');
-		expect(withoutPitchBlocks(`Two ideas so far:\n\n${short}\n\nWhich beat do you mean?`)).toBe('Two ideas so far:\n\nWhich beat do you mean?');
-		expect(withoutPitchBlocks('Which beat do you mean?')).toBe('Which beat do you mean?');
+		expect(withoutPitchBlock(short)).toBe('');
+		expect(withoutPitchBlock(`Two ideas so far:\n\n${short}\n\nWhich beat do you mean?`)).toBe('Two ideas so far:\n\nWhich beat do you mean?');
+		expect(withoutPitchBlock('Which beat do you mean?')).toBe('Which beat do you mean?');
 	});
 
 	it('drops a block that was never closed to the end of the reply, and keeps other code blocks', () => {
-		expect(withoutPitchBlocks(`Here:\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toBe('Here:');
-		expect(withoutPitchBlocks('```draft\nINT. GATE - DAY\n```')).toBe('```draft\nINT. GATE - DAY\n```');
+		expect(withoutPitchBlock(`Here:\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toBe('Here:');
+		expect(withoutPitchBlock('```draft\nINT. GATE - DAY\n```')).toBe('```draft\nINT. GATE - DAY\n```');
+	});
+
+	it('takes out only the block the pitches are read from', () => {
+		const second = block(PITCHES.slice(2));
+		expect(withoutPitchBlock(`${block(PITCHES.slice(0, 2))}\n\nAnd two more:\n\n${second}`)).toBe(`And two more:\n\n${second}`);
 	});
 });
 
 describe('parseCombine', () => {
 	it.each([
 		['combine 2 and 4', [2, 4]],
-		['Combine 4 and 2.', [2, 4]],
+		['Combine 4 and 2', [2, 4]],
+		['  COMBINE 2 AND 3  ', [2, 3]],
 		['combine 1, 3 and 5', [1, 3, 5]],
-		['combine 1, 3, and 5', [1, 3, 5]],
-		['combine pitches 2 & 4', [2, 4]],
-		['combine the cards 2 + 3', [2, 3]],
-		['  COMBINE 2 with 3!  ', [2, 3]],
-		['combine 2,3', [2, 3]],
+		['combine 1,3 and 5', [1, 3, 5]],
 	])('reads %s', (text, numbers) => {
 		expect(parseCombine(text)).toEqual(numbers);
 	});
 
-	it.each(['combine 2', 'combine 2 and 2', 'combine 0 and 2', 'combine the two endings', 'combine 2 and 4 but darker', 'please combine 2 and 4', 'draft 2 and 4', 'combine 2 and 4\nand make it rain'])(
+	it.each(['combine 2', 'combine 2 and 2', 'combine 2 and 4.', 'combine 1, 3, and 5', 'combine 2,3', 'combine pitches 2 and 4', 'combine the cards 2 and 3', 'combine 2 & 4', 'combine 2 + 3', 'combine 2 with 3', 'combine 0 and 2', 'combine the two endings', 'combine 2 and 4 but darker', 'please combine 2 and 4', 'draft 2 and 4', 'combine 2 and 4\nand make it rain'])(
 		'leaves %s to the model',
 		(text) => {
 			expect(parseCombine(text)).toBeNull();
@@ -228,7 +234,7 @@ describe('stored brainstorms', () => {
 	const stored = (brainstorm: unknown) => sanitizeConversation({ id: 'c', messages: [{ id: 'a', role: 'assistant', content: 'x', brainstorm }] })?.messages[0]?.brainstorm;
 
 	it('come back as they were saved', () => {
-		const saved = { scriptPath: 'Script/Scene 12.md', beat: 'Kael learns of the order', pitches: PITCHES };
+		const saved = { scriptPath: 'Script/Scene 12.md', pitches: PITCHES };
 		expect(stored(saved)).toEqual(saved);
 		expect(stored({ scriptPath: 'S.md', pitches: [] })).toEqual({ scriptPath: 'S.md', pitches: [] });
 	});
@@ -335,7 +341,7 @@ describe('a brainstorm through core', () => {
 		expect(tools.filter((n) => n.startsWith('propose_') || n.startsWith('web_'))).toEqual([]);
 
 		const reply = conv.messages.at(-1)!;
-		expect(reply.brainstorm).toEqual({ scriptPath: 'Script/Scene 12.md', beat: 'Mira brings the order', pitches: PITCHES });
+		expect(reply.brainstorm).toEqual({ scriptPath: 'Script/Scene 12.md', pitches: PITCHES });
 		expect(reply.draft).toBeUndefined();
 		const list = answerSources(conv.messages, conv.proposals, (link) => link).lists.get(reply.id);
 		expect(list?.readFor).toBe('pitches');
@@ -353,7 +359,6 @@ describe('a brainstorm through core', () => {
 		expect(user).toContain('<<<note path="Characters/Kael.md">>>');
 		expect(user).toContain('<<<note path="Places/Ashfall.md">>>');
 		expect(user).not.toContain('sharpens a blade');
-		expect(conv.messages.at(-1)?.brainstorm?.beat).toBeUndefined();
 	});
 
 	it('pitches for what comes next in the open note when nothing is typed or selected', async () => {
@@ -401,18 +406,14 @@ describe('a brainstorm through core', () => {
 		expect(conv.messages.some((m) => m.brainstorm)).toBe(false);
 	});
 
-	it('asks the same again on Retry: the beat, the selection and the note as it is now', async () => {
-		const { core, conv, requests } = coreOver(FILES, 'Script/Scene 12.md', [say(block(PITCHES.slice(0, 2))), say(block(PITCHES))]);
-		const { subject, context } = await core.brainstormSubject({ path: 'Script/Scene 12.md', selection: 'Kael returns to Ashfall.' }, 'make it a farewell');
-		await core.brainstorm(conv, subject, context, run);
-		const failed = conv.messages.at(-1)!;
-		expect(failed.brainstorm?.pitches).toEqual([]);
-
-		await core.retryBrainstorm(conv, failed.id, run);
-		expect(conv.messages.filter((m) => m.role === 'user').map((m) => m.content)).toEqual(Array(2).fill('Brainstorm directions for the selection in Scene 12: make it a farewell'));
-		expect(requests[1]!.messages.at(-1)?.content).toContain('<<<selection from="Script/Scene 12.md">>>\nKael returns to Ashfall.');
-		expect(conv.messages.at(-1)?.brainstorm).toEqual({ scriptPath: 'Script/Scene 12.md', beat: 'make it a farewell', pitches: PITCHES });
-		await expect(core.retryBrainstorm(conv, 'gone', run)).rejects.toThrow('no longer in this conversation');
+	it('keeps the record of a reply that finished as Stop was pressed', async () => {
+		const { core, conv } = coreOver(FILES, 'Script/Scene 12.md', [say(block(PITCHES))]);
+		const stop = new AbortController();
+		const { subject, context } = await core.brainstormSubject(open, '');
+		await core.brainstorm(conv, subject, context, { signal: stop.signal, onEvent: (ev) => ev.type === 'text_delta' && stop.abort() });
+		const last = conv.messages.at(-1)!;
+		expect(last.interrupted).toBeUndefined();
+		expect(last.brainstorm?.pitches).toEqual(PITCHES);
 	});
 
 	describe('drafting from the pitches', () => {
@@ -525,19 +526,17 @@ describe('a brainstorm against the fake server', () => {
 		await core.brainstorm(conv, subject, context, run);
 		expect(conv.messages.filter((m) => m.role === 'tool').map((m) => m.toolName)).toEqual(['read_note']);
 		const record = conv.messages.at(-1)?.brainstorm;
-		expect(record?.beat).toBe('Kael learns the Council wants him gone');
 		expect(record?.pitches.map((p) => p.title)).toEqual(['The order she never delivers', 'Ash on the ledger', 'The recruits choose', 'Back through the old gates']);
 		expect(record?.pitches[1]).toEqual({ title: 'Ash on the ledger', text: 'Kael finds his name struck from the Ember Guard rolls in the Ashfall archive. He confronts Mira, who signed the page.' });
 	});
 
-	it('stores no pitches for a reply with too few, and the pitches Retry gets', async () => {
+	it('stores no pitches for a reply with too few', async () => {
 		const { core, conv } = overOllama();
 		const { subject, context } = await core.brainstormSubject(open, 'a thin beat');
 		await core.brainstorm(conv, subject, context, run);
 		const failed = conv.messages.at(-1)!;
-		expect(failed.brainstorm?.pitches).toEqual([]);
-		await core.retryBrainstorm(conv, failed.id, run);
-		expect(conv.messages.at(-1)?.brainstorm?.pitches).toHaveLength(4);
+		expect(failed.content).toContain('```pitches');
+		expect(failed.brainstorm).toEqual({ scriptPath: 'Script/Scene 12.md', pitches: [] });
 	});
 
 	it('leaves a turn stopped while it writes its pitches as the reply it wrote, without a record', async () => {

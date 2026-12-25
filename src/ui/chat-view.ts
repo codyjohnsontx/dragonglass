@@ -1,6 +1,6 @@
 import { debounce, ItemView, MarkdownRenderer, Notice, Platform, Scope, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import { ContextChoice, ContextItem, readContext } from '../agent/context';
-import { latestPitches, parseCombine, withoutPitchBlocks } from '../agent/brainstorm';
+import { latestPitches, parseCombine, withoutPitchBlock } from '../agent/brainstorm';
 import { draftVersions, parseDraft } from '../agent/drafting';
 import { AnswerSources, answerSources, linkWebMarkers, WebSource } from '../agent/sources';
 import { RunEvent } from '../agent/runtime';
@@ -20,7 +20,7 @@ import { isSendKey, sendShortcutLabel } from './composer-keys';
 import { renderWebSearchApproval } from './web-approval';
 import { labelInsertButtons, renderDraftCard, renderDraftRef } from './draft-card';
 import { renderLoreCard } from './lore-card';
-import { renderBrainstormCard, renderBrainstormRetry, setPitchActionsBusy } from './brainstorm-card';
+import { renderBrainstormCard, renderBrainstormFailed, setPitchActionsBusy } from './brainstorm-card';
 import { chosenSelection, selectionAlreadySent, SentSelection, sentSelectionAfter } from './sent-selection';
 import type { WebSearchDecision, WebSearchRequest } from '../tools/web-tools';
 
@@ -401,8 +401,8 @@ export class ChatView extends ItemView {
 			} else if (sources?.list) {
 				renderSourcesList(wrap, sources.list);
 			}
-			// A brainstorm that gave too few pitches: what else the model said above, then a line saying so and Retry.
-			if (m.brainstorm && m.brainstorm.pitches.length === 0 && !m.error && !m.interrupted && this.conv) this.renderBrainstormRetry(this.conv, m, wrap);
+			// A brainstorm that gave too few pitches: what else the model said above, then a line saying so.
+			if (m.brainstorm && m.brainstorm.pitches.length === 0 && !m.error && !m.interrupted) renderBrainstormFailed(wrap);
 			// A call whose result never arrived (the run died first) has no result row to live on.
 			const unanswered = opts.live ? [] : (m.toolCalls ?? []).filter((c) => !this.conv?.messages.some((t) => t.role === 'tool' && t.toolCallId === c.id));
 			if (unanswered.length > 0) {
@@ -545,22 +545,6 @@ export class ChatView extends ItemView {
 			busy: this.abort !== null,
 			draft: (numbers) => void this.draftPitches(conv, m.id, numbers),
 		});
-	}
-
-	private renderBrainstormRetry(conv: Conversation, m: StoredMessage, wrap: HTMLElement): void {
-		const lastUser = [...conv.messages].reverse().find((x) => x.role === 'user');
-		const canRetry = lastUser !== undefined && conv.messages.indexOf(lastUser) < conv.messages.indexOf(m);
-		renderBrainstormRetry(wrap, {
-			canRetry,
-			busy: this.abort !== null,
-			retry: () => void this.retryBrainstorm(conv, m.id),
-		});
-	}
-
-	/** Retry: a new turn that asks again what the brainstorm asked. */
-	private async retryBrainstorm(conv: Conversation, messageId: string): Promise<void> {
-		if (this.abort) return;
-		await this.runTurn(conv, (signal, onEvent) => this.notifying(() => this.core.retryBrainstorm(conv, messageId, { signal, onEvent })));
 	}
 
 	/** Run a step that can refuse with a reason for the user, shown as a Notice. */
@@ -1082,7 +1066,7 @@ export class ChatView extends ItemView {
 						this.liveEl.remove();
 						this.renderBrainstormMessage(conv, stored, wrap);
 					} else if (stored?.brainstorm && !shownReply(stored)) {
-						// Too few pitches and nothing else said: the line and Retry come with the turn's final render.
+						// Too few pitches and nothing else said: the line comes with the turn's final render.
 						this.liveEl.remove();
 					} else if (ev.content) {
 						const live = this.liveEl;
@@ -1193,7 +1177,7 @@ export class ChatView extends ItemView {
 
 /** The text of a reply shown as a plain reply: its content, without the pitches blocks of a brainstorm that gave too few for cards. */
 function shownReply(m: StoredMessage): string {
-	return m.brainstorm ? withoutPitchBlocks(m.content) : m.content;
+	return m.brainstorm ? withoutPitchBlock(m.content) : m.content;
 }
 
 /** Error kinds that mean the provider itself is unreachable or refusing us, so the header light turns red. */
