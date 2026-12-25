@@ -513,7 +513,7 @@ describe('a brainstorm against the fake server', () => {
 	const open = { path: 'Script/Scene 12.md', selection: null };
 
 	function overOllama(model = 'fake-tools') {
-		const made = coreOver({ 'Script/Scene 12.md': SCENE, 'Characters/Kael.md': '# Kael\n\nDistrusts the Council.\n', 'Places/Ashfall.md': '# Ashfall\n\nAsh falls year round.\n' }, 'Script/Scene 12.md', []);
+		const made = coreOver({ 'Script/Scene 12.md': SCENE, 'Characters/Kael.md': '# Kael\n\nDistrusts the Council.\n', 'Places/Ashfall.md': '# Ashfall\n\nAsh falls year round.\n' }, 'Script/Scene 12.md', [], undefined, model);
 		const provider = new OllamaProvider(new FetchHttpClient(), () => ({ baseUrl: fake.baseUrl, model, numCtx: 16384, think: false }));
 		vi.spyOn(made.core, 'provider').mockReturnValue(provider);
 		return made;
@@ -541,13 +541,18 @@ describe('a brainstorm against the fake server', () => {
 	});
 
 	it('leaves a turn stopped while it writes its pitches as the reply it wrote, without a record', async () => {
+		const whole = overOllama();
+		const { subject, context } = await whole.core.brainstormSubject(open, '');
+		await whole.core.brainstorm(whole.conv, subject, context, run);
+		const full = whole.conv.messages.at(-1)!.content;
 		const { core, conv } = overOllama('fake-slow');
 		const stop = new AbortController();
-		const { subject, context } = await core.brainstormSubject(open, '');
 		await core.brainstorm(conv, subject, context, { signal: stop.signal, onEvent: (ev) => ev.type === 'text_delta' && stop.abort() });
 		const last = conv.messages.at(-1)!;
 		expect(last.interrupted).toBe(true);
-		expect(last.content.startsWith('```pitches')).toBe(true);
+		expect(last.content).not.toBe('');
+		expect(last.content.length).toBeLessThan(full.length);
+		expect(full.startsWith(last.content)).toBe(true);
 		expect(last.brainstorm).toBeUndefined();
 	});
 

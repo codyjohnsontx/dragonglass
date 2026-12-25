@@ -9,10 +9,11 @@ import { mergeSettings } from '../src/settings';
 /**
  * `DragonglassCore` itself, outside Obsidian, for tests of a send end to end:
  * a core over `files` with `open` as the open note and `Script` as the script
- * folder, whose provider plays `replies` in order and records each request.
+ * folder and `model` as the Ollama model, whose provider plays `replies` in
+ * order and records each request.
  * `switchTo` opens another note.
  */
-export function coreOver(files: Record<string, string>, open: string, replies: StreamEvent[][], contextWindow?: number) {
+export function coreOver(files: Record<string, string>, open: string, replies: StreamEvent[][], contextWindow?: number, model = 'm') {
 	const file = (path: string) => Object.assign(new TFile(), { path, basename: path.replace(/^.*\//, '').replace(/\.md$/, ''), extension: 'md', stat: { size: files[path]?.length ?? 0, mtime: 0 } });
 	const noEvent = () => ({});
 	const app = {
@@ -30,7 +31,7 @@ export function coreOver(files: Record<string, string>, open: string, replies: S
 		secretStorage: { getSecret: () => null },
 	} as unknown as App;
 	const plugin = { registerEvent: () => undefined } as unknown as Plugin;
-	const settings = mergeSettings({ scriptFolder: 'Script', ollama: { model: 'm' } });
+	const settings = mergeSettings({ scriptFolder: 'Script', ollama: { model } });
 	const core = new DragonglassCore(app, plugin, settings, () => Promise.resolve());
 	const requests: ChatRequest[] = [];
 	const provider = {
