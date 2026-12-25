@@ -1,5 +1,5 @@
 import { ToolCall, Usage } from '../providers/types';
-import { type BrainstormRecord, MAX_PITCHES, MIN_PITCHES, type Pitch } from '../agent/brainstorm';
+import { type BrainstormRecord, boundPitches, type Pitch } from '../agent/brainstorm';
 import type { DraftRecord } from '../agent/drafting';
 import type { LoreCheckRecord, LoreIssue } from '../agent/lore-check';
 import type { Source } from '../agent/sources';
@@ -259,13 +259,13 @@ function sanitizeBrainstorm(m: StoredMessage): StoredMessage {
 	if (!b || typeof b !== 'object') return { ...m, brainstorm: undefined };
 	const r = b as Record<string, unknown>;
 	if (typeof r['scriptPath'] !== 'string' || !Array.isArray(r['pitches'])) return { ...m, brainstorm: undefined };
-	const pitches = r['pitches'].filter(isPitch).map(({ title, text }) => ({ title, text }));
+	const pitches = boundPitches(r['pitches'].filter(isPitch)) ?? [];
 	return {
 		...m,
 		brainstorm: {
 			scriptPath: r['scriptPath'],
 			...(typeof r['beat'] === 'string' && r['beat'] ? { beat: r['beat'] } : {}),
-			pitches: pitches.length < MIN_PITCHES ? [] : pitches.slice(0, MAX_PITCHES),
+			pitches,
 		},
 	};
 }
@@ -273,7 +273,7 @@ function sanitizeBrainstorm(m: StoredMessage): StoredMessage {
 function isPitch(v: unknown): v is Pitch {
 	if (!v || typeof v !== 'object') return false;
 	const p = v as Record<string, unknown>;
-	return typeof p['title'] === 'string' && p['title'].trim() !== '' && typeof p['text'] === 'string' && p['text'].trim() !== '';
+	return typeof p['title'] === 'string' && typeof p['text'] === 'string';
 }
 
 function shownRecord(v: unknown): { chars: number; of: number } | null {

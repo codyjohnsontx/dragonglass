@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
 	brainstormRequest,
 	latestPitches,
@@ -13,18 +13,12 @@ import {
 	withoutPitchBlocks,
 } from '../src/agent/brainstorm';
 import { buildSystemPrompt, ContextItem } from '../src/agent/context';
-import { draftVersions, parseDraft } from '../src/agent/drafting';
-import { runAgent, RunEvent } from '../src/agent/runtime';
+import { draftVersions } from '../src/agent/drafting';
 import { answerSources } from '../src/agent/sources';
-import { ToolRegistry } from '../src/agent/tools';
 import { sanitizeConversation, StoredMessage } from '../src/persistence/conversation';
 import { FetchHttpClient } from '../src/providers/http';
 import { OllamaProvider } from '../src/providers/ollama';
-import { VaultSearchIndex } from '../src/search/vault-index';
-import { createVaultTools } from '../src/tools/vault-tools';
-import { ProposalEngine } from '../src/vault/proposals';
 import { coreOver, read, say } from './core-harness';
-import { MemoryVaultPort } from './memory-vault';
 // @ts-expect-error plain JS module
 import { startFakeServer } from './fake-server/server.mjs';
 
@@ -104,6 +98,20 @@ describe('parsePitches', () => {
 			{ title: 'The order she never delivers', text: 'Mira burns the order before the captain can read it.' },
 			{ title: 'Ash on the ledger', text: 'Kael finds his name struck from the rolls in Ashfall.' },
 			{ title: 'The recruits choose', text: 'The recruits bar the door.' },
+		]);
+	});
+
+	it('takes a title or pitch wrapped in single emphasis as plain text, and as the same direction', () => {
+		const reply = block([
+			{ title: '*The order she never delivers*', text: '_Mira burns the order._' },
+			{ title: 'The order she never delivers', text: 'Again.' },
+			{ title: '_Ash on the ledger_', text: 'Kael finds his *own* name struck.' },
+			PITCHES[2]!,
+		]);
+		expect(parsePitches(reply)).toEqual([
+			{ title: 'The order she never delivers', text: 'Mira burns the order.' },
+			{ title: 'Ash on the ledger', text: 'Kael finds his *own* name struck.' },
+			PITCHES[2],
 		]);
 	});
 
@@ -236,6 +244,17 @@ describe('stored brainstorms', () => {
 		expect(stored({ scriptPath: 'S.md', pitches: broken })).toEqual({ scriptPath: 'S.md', pitches: [] });
 		const seven = Array.from({ length: 7 }, (_, i) => ({ title: `Direction ${i + 1}`, text: 'Something happens.', extra: true }));
 		expect(stored({ scriptPath: 'S.md', pitches: seven })?.pitches).toEqual(seven.slice(0, 5).map(({ title, text }) => ({ title, text })));
+	});
+
+	it('come back within the bounds a parsed reply has', () => {
+		const repeated = [PITCHES[0], { ...PITCHES[0]!, title: PITCHES[0]!.title.toUpperCase() }, PITCHES[1]];
+		expect(stored({ scriptPath: 'S.md', pitches: repeated })?.pitches).toEqual([]);
+		const long = [{ title: `**${'Word '.repeat(40)}**`, text: `${'A sentence here. '.repeat(40)}` }, ...PITCHES.slice(1)];
+		const [first] = stored({ scriptPath: 'S.md', pitches: long })?.pitches ?? [];
+		expect(first?.title.length).toBeLessThanOrEqual(MAX_TITLE_CHARS);
+		expect(first?.title).not.toContain('*');
+		expect(first?.text.length).toBeLessThanOrEqual(MAX_PITCH_CHARS);
+		expect(first?.text.endsWith('here.')).toBe(true);
 	});
 
 	it('the latest pitches of a conversation are what a typed combine means', () => {
@@ -489,61 +508,60 @@ describe('a brainstorm against the fake server', () => {
 	});
 	afterAll(() => fake.close());
 
-	async function run(text: string, history: Array<{ role: 'user' | 'assistant'; content: string }> = []) {
-		const vault = new MemoryVaultPort({
-			'Characters/Kael.md': '# Kael\n\nDistrusts the Council. Grew up in [[Ashfall]].\n',
-			'Places/Ashfall.md': '# Ashfall\n\nAsh falls year round.\n',
-		});
-		const registry = new ToolRegistry();
-		for (const t of createVaultTools(vault, new ProposalEngine(vault), { maxReadChars: 10_000, maxSearchResults: 20, autoReadTokens: 4000 }, new VaultSearchIndex(vault, () => Promise.resolve()))) {
-			if (t.readOnly) registry.register(t);
-		}
-		const provider = new OllamaProvider(new FetchHttpClient(), () => ({ baseUrl: fake.baseUrl, model: '', numCtx: 16384, think: false }));
-		const events: RunEvent[] = [];
-		for await (const ev of runAgent({
-			provider,
-			model: 'fake-tools',
-			system: () => 'sys',
-			messages: [...history, { role: 'user', content: text }],
-			tools: registry,
-			toolsEnabled: true,
-			conversationId: 'c',
-			signal: new AbortController().signal,
-			maxIterations: 4,
-		})) {
-			events.push(ev);
-		}
-		const calls = events.flatMap((e) => (e.type === 'tool_call' ? [e.call.name] : []));
-		const reply = events.filter((e): e is Extract<RunEvent, { type: 'assistant_end' }> => e.type === 'assistant_end').pop()!.content;
-		return { calls, reply };
+	const SCENE = 'INT. BARRACKS - DAWN\n\nKAEL sharpens a blade beside MIRA.\n';
+	const run = { signal: new AbortController().signal, onEvent: () => undefined };
+	const open = { path: 'Script/Scene 12.md', selection: null };
+
+	function overOllama(model = 'fake-tools') {
+		const made = coreOver({ 'Script/Scene 12.md': SCENE, 'Characters/Kael.md': '# Kael\n\nDistrusts the Council.\n', 'Places/Ashfall.md': '# Ashfall\n\nAsh falls year round.\n' }, 'Script/Scene 12.md', []);
+		const provider = new OllamaProvider(new FetchHttpClient(), () => ({ baseUrl: fake.baseUrl, model, numCtx: 16384, think: false }));
+		vi.spyOn(made.core, 'provider').mockReturnValue(provider);
+		return made;
 	}
 
-	it('reads a lore note, then answers with a pitches block that makes four cards', async () => {
-		const { calls, reply } = await run(brainstormRequest({ path: 'Script/Scene 12.md', selection: null, beat: 'Kael learns the Council wants him gone' }));
-		expect(calls).toEqual(['read_note']);
-		const pitches = parsePitches(reply);
-		expect(pitches).toHaveLength(4);
-		expect(pitches?.[1]).toEqual({ title: 'Ash on the ledger', text: 'Kael finds his name struck from the Ember Guard rolls in the Ashfall archive. He confronts Mira, who signed the page.' });
+	it('stores the pitches streamed over the Ollama wire after the model reads a lore note', async () => {
+		const { core, conv } = overOllama();
+		const { subject, context } = await core.brainstormSubject(open, 'Kael learns the Council wants him gone');
+		await core.brainstorm(conv, subject, context, run);
+		expect(conv.messages.filter((m) => m.role === 'tool').map((m) => m.toolName)).toEqual(['read_note']);
+		const record = conv.messages.at(-1)?.brainstorm;
+		expect(record?.beat).toBe('Kael learns the Council wants him gone');
+		expect(record?.pitches.map((p) => p.title)).toEqual(['The order she never delivers', 'Ash on the ledger', 'The recruits choose', 'Back through the old gates']);
+		expect(record?.pitches[1]).toEqual({ title: 'Ash on the ledger', text: 'Kael finds his name struck from the Ember Guard rolls in the Ashfall archive. He confronts Mira, who signed the page.' });
 	});
 
-	it('answers a thin beat with too few pitches the first time and enough when asked again', async () => {
-		const request = brainstormRequest({ path: 'Script/Scene 12.md', selection: null, beat: 'a thin beat' });
-		const first = await run(request);
-		expect(parsePitches(first.reply)).toBeNull();
-		const again = await run(request, [
-			{ role: 'user', content: request },
-			{ role: 'assistant', content: first.reply },
-		]);
-		expect(parsePitches(again.reply)).toHaveLength(4);
+	it('stores no pitches for a reply with too few, and the pitches Retry gets', async () => {
+		const { core, conv } = overOllama();
+		const { subject, context } = await core.brainstormSubject(open, 'a thin beat');
+		await core.brainstorm(conv, subject, context, run);
+		const failed = conv.messages.at(-1)!;
+		expect(failed.brainstorm?.pitches).toEqual([]);
+		await core.retryBrainstorm(conv, failed.id, run);
+		expect(conv.messages.at(-1)?.brainstorm?.pitches).toHaveLength(4);
 	});
 
-	it('drafts the scene for a pitch and for a combination, looking the lore up first', async () => {
-		const pitches = parsePitches((await run(brainstormRequest({ path: 'Script/Scene 12.md', selection: null, beat: null }))).reply)!;
-		const one = await run(pitchDraftRequest(pitches, [2])!);
-		expect(one.calls).toEqual(['search_notes']);
-		expect(parseDraft(one.reply)?.text).toMatch(/^INT\. ASHFALL WATCHTOWER - NIGHT\n/);
-		expect(parseDraft(one.reply)?.commentary).toContain('"Ash on the ledger"');
-		const both = await run(pitchDraftRequest(pitches, [2, 4])!);
-		expect(parseDraft(both.reply)?.commentary).toContain('"Ash on the ledger" and "Back through the old gates"');
+	it('leaves a turn stopped while it writes its pitches as the reply it wrote, without a record', async () => {
+		const { core, conv } = overOllama('fake-slow');
+		const stop = new AbortController();
+		const { subject, context } = await core.brainstormSubject(open, '');
+		await core.brainstorm(conv, subject, context, { signal: stop.signal, onEvent: (ev) => ev.type === 'text_delta' && stop.abort() });
+		const last = conv.messages.at(-1)!;
+		expect(last.interrupted).toBe(true);
+		expect(last.content.startsWith('```pitches')).toBe(true);
+		expect(last.brainstorm).toBeUndefined();
+	});
+
+	it('drafts the scene for a pitch and for a combination from the stored cards', async () => {
+		const { core, conv } = overOllama();
+		const { subject, context } = await core.brainstormSubject(open, '');
+		await core.brainstorm(conv, subject, context, run);
+		const cards = conv.messages.at(-1)!;
+		const send = { ...run, context, activePath: 'Script/Scene 12.md' };
+		await core.draftPitches(conv, cards.id, [2], send);
+		const one = conv.messages.at(-1)!;
+		expect(one.draft?.text).toMatch(/^INT\. ASHFALL WATCHTOWER - NIGHT\n/);
+		expect(one.content).toContain('"Ash on the ledger"');
+		await core.draftPitches(conv, cards.id, [2, 4], send);
+		expect(conv.messages.at(-1)?.content).toContain('"Ash on the ledger" and "Back through the old gates"');
 	});
 });

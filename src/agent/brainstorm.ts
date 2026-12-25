@@ -86,11 +86,21 @@ export function parsePitches(content: string): Pitch[] | null {
 		open = close;
 	}
 	if (!found) return null;
+	return boundPitches(records.map((r) => ({ title: r.title ?? '', text: r.pitch ?? '' })));
+}
+
+/**
+ * The pitches as cards may show them, or null when fewer than `MIN_PITCHES`
+ * are left: each as plain text within its length, one with no title or no
+ * text dropped, a repeated title counted once, and past `MAX_PITCHES` the
+ * rest dropped. The one rule for a parsed reply and for a stored record.
+ */
+export function boundPitches(candidates: readonly Pitch[]): Pitch[] | null {
 	const pitches: Pitch[] = [];
 	const titles = new Set<string>();
-	for (const r of records) {
-		const title = cut(plain(r.title ?? '').replace(/[.:;,]+$/, ''), MAX_TITLE_CHARS, false);
-		const text = cut(plain(r.pitch ?? ''), MAX_PITCH_CHARS, true);
+	for (const c of candidates) {
+		const title = cut(plain(c.title).replace(/[.:;,]+$/, ''), MAX_TITLE_CHARS, false);
+		const text = cut(plain(c.text), MAX_PITCH_CHARS, true);
 		if (!title || !text || titles.has(title.toLowerCase())) continue;
 		titles.add(title.toLowerCase());
 		pitches.push({ title, text });
@@ -140,15 +150,17 @@ function blockRecords(body: string[]): Array<Partial<Record<PitchField, string>>
 	return records;
 }
 
-/** A value as plain text on one line: [[links]] as the words they show, without emphasis marks or the quotes a model wraps around it. */
+/** A value as plain text on one line: [[links]] as the words they show, without emphasis marks or the emphasis and quotes a model wraps around it. */
 function plain(value: string): string {
 	const text = value
 		.replace(/\[\[([^\]|\n]*)(?:\|([^\]\n]*))?\]\]/g, (_, target: string, alias?: string) => alias?.trim() || baseName(target.split('#')[0]!.trim()))
 		.replace(/\*\*|__|`/g, '')
 		.replace(/\s+/g, ' ')
 		.trim();
-	const quoted = /^(?:"(.*)"|“(.*)”)$/.exec(text);
-	return (quoted ? (quoted[1] ?? quoted[2] ?? '') : text).trim();
+	const emphasis = /^\*([^*]+)\*$|^_([^_]+)_$/.exec(text);
+	const unwrapped = (emphasis ? (emphasis[1] ?? emphasis[2] ?? '') : text).trim();
+	const quoted = /^(?:"(.*)"|“(.*)”)$/.exec(unwrapped);
+	return (quoted ? (quoted[1] ?? quoted[2] ?? '') : unwrapped).trim();
 }
 
 /** `text` within `max` characters: whole when it fits, else cut after its last sentence that does (`sentences`), else at a word, with an ellipsis. */

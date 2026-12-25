@@ -260,7 +260,7 @@ export class DragonglassCore {
 						// A brainstorm was told not to draft: a draft block in its reply is not a draft, and the reply is one that gave no pitches.
 						const draft = storm ? null : parseDraft(ev.content);
 						if (draft) current.draft = { thread: threadForDraft(conv.messages, draft.fresh || opts.pitchDraft === true, newId), text: draft.text };
-						if (storm && ev.toolCalls.length === 0) current.brainstorm = { scriptPath: storm.path, ...(storm.beat ? { beat: storm.beat } : {}), pitches: parsePitches(ev.content) ?? [] };
+						if (storm && ev.toolCalls.length === 0 && !opts.signal.aborted) current.brainstorm = { scriptPath: storm.path, ...(storm.beat ? { beat: storm.beat } : {}), pitches: parsePitches(ev.content) ?? [] };
 						const issues = lore && ev.toolCalls.length === 0 ? parseLoreBlock(ev.content) : null;
 						if (lore && issues) {
 							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);

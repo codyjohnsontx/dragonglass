@@ -9,6 +9,7 @@ import { Conversation, ProposalTurn, proposalTurns, StoredMessage, TurnUsage, us
 import { modelChoices, ModelMenu, withConfiguredModel } from '../providers/model-choices';
 import { ModelInfo, PROVIDER_IDS, ProviderErrorKind, ProviderId, ToolCall } from '../providers/types';
 import { ActiveContext } from '../vault/port';
+import { ProposalError } from '../vault/proposals';
 import { baseName } from '../vault/paths';
 import { ConfirmModal } from './confirm-modal';
 import { renderBatchCard, renderProposalCard } from './proposal-card';
@@ -567,7 +568,8 @@ export class ChatView extends ItemView {
 		try {
 			await run();
 		} catch (e) {
-			new Notice(e instanceof Error ? e.message : String(e), 8000);
+			if (!(e instanceof ProposalError)) throw e;
+			new Notice(e.message, 8000);
 		}
 	}
 
