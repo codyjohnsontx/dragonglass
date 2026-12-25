@@ -403,6 +403,12 @@ describe('the sources list of a brainstorm', () => {
 		expect(list?.readFor).toBeUndefined();
 		expect(list?.vault).toEqual([{ link: 'Kael', path: 'Characters/Kael.md', status: 'read' }]);
 	});
+
+	it('cites only what the chat shows of a reply without pitches', () => {
+		// A block never closed (four backticks do not close it) is hidden to the end of the reply, the link after it too.
+		const reply = msg('assistant', `Two so far:\n\n\`\`\`pitches\n${PITCHES.slice(0, 2).map(record).join('\n\n')}\n\`\`\`\`\n\nAsk [[Kael]].`, { brainstorm: { scriptPath: 'Script/Scene 12.md', pitches: [] } });
+		expect(answerSources(turn(reply), {}, resolve).lists.get(reply.id)).toBeUndefined();
+	});
 });
 
 describe('a brainstorm through core', () => {

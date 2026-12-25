@@ -140,6 +140,11 @@ export function withoutPitchBlock(content: string): string {
 	return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** The text of a reply shown as a plain reply: its content, without the pitches block of a brainstorm that gave too few for cards. */
+export function shownReply(m: StoredMessage): string {
+	return m.brainstorm?.pitches.length === 0 ? withoutPitchBlock(m.content) : m.content;
+}
+
 /** The labelled fields of one block's records, as written. */
 function blockRecords(body: string[]): Array<Partial<Record<PitchField, string>>> {
 	const records: Array<Partial<Record<PitchField, string>>> = [];

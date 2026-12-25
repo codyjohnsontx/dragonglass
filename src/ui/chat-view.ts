@@ -1,6 +1,6 @@
 import { debounce, ItemView, MarkdownRenderer, Notice, Platform, Scope, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import { ContextChoice, ContextItem, readContext } from '../agent/context';
-import { latestPitches, parseCombine, withoutPitchBlock } from '../agent/brainstorm';
+import { latestPitches, parseCombine, shownReply } from '../agent/brainstorm';
 import { draftVersions, parseDraft } from '../agent/drafting';
 import { AnswerSources, answerSources, linkWebMarkers, WebSource } from '../agent/sources';
 import { RunEvent } from '../agent/runtime';
@@ -1173,11 +1173,6 @@ export class ChatView extends ItemView {
 		chip.createSpan({ cls: 'dg-chip-label', text });
 		return chip;
 	}
-}
-
-/** The text of a reply shown as a plain reply: its content, without the pitches block of a brainstorm that gave too few for cards. */
-function shownReply(m: StoredMessage): string {
-	return m.brainstorm ? withoutPitchBlock(m.content) : m.content;
 }
 
 /** Error kinds that mean the provider itself is unreachable or refusing us, so the header light turns red. */

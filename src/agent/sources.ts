@@ -1,4 +1,5 @@
 import type { StoredMessage } from '../persistence/conversation';
+import { shownReply } from './brainstorm';
 import { baseName } from '../vault/paths';
 import { ChangeProposal, touchedPaths } from '../vault/proposals';
 
@@ -234,7 +235,7 @@ export function answerSources(
 			if (!historyRecorded) return 'unchecked';
 			return sent || shown ? 'excerpt' : 'unread';
 		};
-		const list = buildList(assistants.map((a) => a.content).join('\n\n'), status, proposed, web, resolve);
+		const list = buildList(assistants.map(shownReply).join('\n\n'), status, proposed, web, resolve);
 		const check = assistants.find((a) => a.loreCheck)?.loreCheck;
 		const pitched = assistants.find((a) => a.brainstorm && a.brainstorm.pitches.length > 0)?.brainstorm;
 		const readFor = check ? 'check' : pitched ? 'pitches' : assistants.some((a) => a.draft) ? 'draft' : null;
