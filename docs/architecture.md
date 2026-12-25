@@ -482,7 +482,8 @@ script.
 
 A reply with no result shows no cards: what the model wrote outside its
 pitches block (`withoutPitchBlock`) stays as a plain reply, followed by a
-line saying the model did not answer with 3 to 5 pitches. Asking again is
+line saying the model did not answer with 3 to 5 pitches. Its sources list
+checks only the citations in that shown text (`shownReply`). Asking again is
 another Brainstorm.
 
 **Draft this** and **Combine** call `core.draftPitches`, which builds the
