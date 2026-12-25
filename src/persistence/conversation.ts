@@ -1,4 +1,5 @@
 import { ToolCall, Usage } from '../providers/types';
+import { type BrainstormRecord, MAX_PITCHES, MIN_PITCHES, type Pitch } from '../agent/brainstorm';
 import type { DraftRecord } from '../agent/drafting';
 import type { LoreCheckRecord, LoreIssue } from '../agent/lore-check';
 import type { Source } from '../agent/sources';
@@ -50,6 +51,12 @@ export interface StoredMessage {
 	 * `content` still holds the whole reply for the model.
 	 */
 	loreCheck?: LoreCheckRecord;
+	/**
+	 * On the reply that ends a brainstorm: the pitches it gave. Shown as pitch
+	 * cards, or with too few pitches as a plain reply with Retry; `content`
+	 * still holds the whole reply for the model.
+	 */
+	brainstorm?: BrainstormRecord;
 	/**
 	 * What the message showed the model, for the answer's sources list: for a
 	 * tool result the notes and web pages it returned, for a user message the
@@ -176,7 +183,7 @@ export function sanitizeConversation(raw: unknown): Conversation | null {
 	if (!raw || typeof raw !== 'object') return null;
 	const c = raw as Record<string, unknown>;
 	if (typeof c['id'] !== 'string' || !Array.isArray(c['messages'])) return null;
-	const messages = (c['messages'] as unknown[]).filter(isStoredMessage).map(sanitizeDraft).map(sanitizeLoreCheck);
+	const messages = (c['messages'] as unknown[]).filter(isStoredMessage).map(sanitizeDraft).map(sanitizeLoreCheck).map(sanitizeBrainstorm);
 	const proposalsRaw = c['proposals'];
 	const proposals: Record<string, ChangeProposal> = {};
 	if (proposalsRaw && typeof proposalsRaw === 'object') {
@@ -243,6 +250,30 @@ function sanitizeLoreCheck(m: StoredMessage): StoredMessage {
 			...(typeof r['loreCut'] === 'number' ? { loreCut: r['loreCut'] } : {}),
 		},
 	};
+}
+
+/** Drop a malformed brainstorm; one left with too few pitches keeps none, so it shows as a plain reply with Retry and never as a short row of cards. */
+function sanitizeBrainstorm(m: StoredMessage): StoredMessage {
+	const b = m.brainstorm as unknown;
+	if (b === undefined) return m;
+	if (!b || typeof b !== 'object') return { ...m, brainstorm: undefined };
+	const r = b as Record<string, unknown>;
+	if (typeof r['scriptPath'] !== 'string' || !Array.isArray(r['pitches'])) return { ...m, brainstorm: undefined };
+	const pitches = r['pitches'].filter(isPitch).map(({ title, text }) => ({ title, text }));
+	return {
+		...m,
+		brainstorm: {
+			scriptPath: r['scriptPath'],
+			...(typeof r['beat'] === 'string' && r['beat'] ? { beat: r['beat'] } : {}),
+			pitches: pitches.length < MIN_PITCHES ? [] : pitches.slice(0, MAX_PITCHES),
+		},
+	};
+}
+
+function isPitch(v: unknown): v is Pitch {
+	if (!v || typeof v !== 'object') return false;
+	const p = v as Record<string, unknown>;
+	return typeof p['title'] === 'string' && p['title'].trim() !== '' && typeof p['text'] === 'string' && p['text'].trim() !== '';
 }
 
 function shownRecord(v: unknown): { chars: number; of: number } | null {

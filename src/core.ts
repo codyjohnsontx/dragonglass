@@ -15,6 +15,7 @@ import { createVaultTools } from './tools/vault-tools';
 import { createWebTools, DEFAULT_MAX_PAGE_CHARS, nextWebNumber, WebSearchApprover } from './tools/web-tools';
 import { researchNoteFor } from './web/research-note';
 import { parsePreferredSites, TavilySearch } from './web/search';
+import { brainstormRequest, BrainstormSubject, parsePitches, pitchDraftRequest } from './agent/brainstorm';
 import { asksForDraft, draftingForSend, followsDraft, parseDraft, proposeDraftInsert, revisionReminder, threadForDraft } from './agent/drafting';
 import { canonContext, canonNotePath, groundLoreCheck, isLoreNote, loreForScript, LoreCheckRecord, LoreIssue, loreCheckRequest, parseLoreBlock, proposeCanonEntry, proposeLoreFix, RawIssue, runSecondPasses, shownPaths, sumUsage } from './agent/lore-check';
 import { ObsidianVaultPort } from './vault/obsidian-port';
@@ -38,7 +39,19 @@ export interface SendOptions {
 	approveWebSearch?: WebSearchApprover;
 	/** This send is a lore check of the first context item. */
 	loreCheck?: { scriptPath: string; resolve: (link: string) => string | null };
+	/** This send is a brainstorm: of the first context item, or of the typed beat alone when the note is blank. */
+	brainstorm?: BrainstormSubject;
+	/**
+	 * This send asks for a scene from pitches (Draft this, Combine): a draft
+	 * request by construction, so it goes without the write tools whatever
+	 * its words, carries no reminder of an earlier draft, and its draft opens
+	 * a thread of its own.
+	 */
+	pitchDraft?: true;
 }
+
+/** What the chat view supplies for a send it does not word itself. */
+export type TurnOptions = Pick<SendOptions, 'signal' | 'onEvent'>;
 
 export interface LoreCheckOptions {
 	signal: AbortSignal;
@@ -185,17 +198,21 @@ export class DragonglassCore {
 			return;
 		}
 		const lore = opts.loreCheck;
+		const storm = opts.brainstorm;
 		const contextWindow = await this.contextWindow(provider, model, opts.signal);
 		const noteTokens = noteTokenBudget(contextWindow);
 		const canon = await canonContext(this.vault, this.canonNote());
-		const { items: loreNotes, named } = lore ? await loreForScript(this.vault, opts.context[0]?.content.slice(0, this.settings.maxCharsPerNote) ?? '', { scriptPath: lore.scriptPath, scriptFolder: this.scriptFolder(), canonPath: this.canonNote() }) : { items: [], named: 0 };
+		// The notes a check's script names, or a brainstorm's beat: the typed beat and the selection, else the open note.
+		const naming = lore ? opts.context[0]?.content : storm ? [storm.beat, storm.selection].filter(Boolean).join('\n') || opts.context[0]?.content : undefined;
+		const scriptPath = lore?.scriptPath ?? storm?.path;
+		const { items: loreNotes, named } = scriptPath !== undefined ? await loreForScript(this.vault, naming?.slice(0, this.settings.maxCharsPerNote) ?? '', { scriptPath, scriptFolder: this.scriptFolder(), canonPath: this.canonNote() }) : { items: [], named: 0 };
 		const context = fitLoreNotes([...opts.context, ...loreNotes, ...(canon ? [canon] : [])], this.settings.maxCharsPerNote, noteTokens);
 		const userMsg = userMessage(newId(), opts.text, context, Date.now());
 		if (conv.messages.length === 0) conv.title = deriveTitle(opts.text);
 		conv.messages.push(userMsg);
 		this.store.touch(conv);
 
-		const contextBlock = [formatContextBlock(context, this.settings.maxCharsPerNote, noteTokens), lore ? '' : revisionReminder(conv.messages)].filter(Boolean).join('\n\n');
+		const contextBlock = [formatContextBlock(context, this.settings.maxCharsPerNote, noteTokens), lore || storm || opts.pitchDraft ? '' : revisionReminder(conv.messages)].filter(Boolean).join('\n\n');
 		const messages = toProviderMessages(conv.messages, contextBlock);
 		const map = vaultMap(this.vault, userMsg.context?.activeNotePath ?? null, this.scriptFolder());
 		const drafting = await draftingForSend(this.vault, opts.activePath, opts.context, this.scriptFolder());
@@ -208,12 +225,12 @@ export class DragonglassCore {
 		const run: Omit<RunOptions, 'onMessages'> = {
 			provider,
 			model,
-			system: (toolsEnabled) => buildSystemPrompt({ toolsEnabled, maxCharsPerNote: this.settings.maxCharsPerNote, vault: map, webSearch, webSources, drafting, loreCheck: lore?.scriptPath, canon: canon ? canon.label : undefined }),
+			system: (toolsEnabled) => buildSystemPrompt({ toolsEnabled, maxCharsPerNote: this.settings.maxCharsPerNote, vault: map, webSearch, webSources, drafting, loreCheck: lore?.scriptPath, brainstorm: storm?.path, canon: canon ? canon.label : undefined }),
 			messages,
 			tools: this.createTools(
 				contextWindow,
-				!lore && webReady && opts.approveWebSearch ? { approve: opts.approveWebSearch, firstNumber: nextWebNumber(pastSources) } : null,
-				lore !== undefined || followsDraft(conv.messages, opts.activePath) || asksForDraft(opts.text, drafting, this.scriptFolder()),
+				!lore && !storm && webReady && opts.approveWebSearch ? { approve: opts.approveWebSearch, firstNumber: nextWebNumber(pastSources) } : null,
+				lore !== undefined || storm !== undefined || opts.pitchDraft === true || followsDraft(conv.messages, opts.activePath) || asksForDraft(opts.text, drafting, this.scriptFolder()),
 			),
 			toolsEnabled: this.settings.toolsEnabled,
 			conversationId: conv.id,
@@ -240,8 +257,10 @@ export class DragonglassCore {
 						current.toolCalls = ev.toolCalls.length ? ev.toolCalls : undefined;
 						current.usage = ev.usage;
 						current.warnings = ev.warnings.length ? ev.warnings : undefined;
-						const draft = parseDraft(ev.content);
-						if (draft) current.draft = { thread: threadForDraft(conv.messages, draft.fresh, newId), text: draft.text };
+						// A brainstorm was told not to draft: a draft block in its reply is not a draft, and the reply is one that gave no pitches.
+						const draft = storm ? null : parseDraft(ev.content);
+						if (draft) current.draft = { thread: threadForDraft(conv.messages, draft.fresh || opts.pitchDraft === true, newId), text: draft.text };
+						if (storm && ev.toolCalls.length === 0) current.brainstorm = { scriptPath: storm.path, ...(storm.beat ? { beat: storm.beat } : {}), pitches: parsePitches(ev.content) ?? [] };
 						const issues = lore && ev.toolCalls.length === 0 ? parseLoreBlock(ev.content) : null;
 						if (lore && issues) {
 							current.loreCheck = this.loreResult(conv, userMsg.id, lore, context, canon, named, issues, noteTokens);
@@ -419,6 +438,51 @@ export class DragonglassCore {
 	async checkLore(conv: Conversation, script: ContextItem, opts: LoreCheckOptions): Promise<void> {
 		const path = script.path ?? '';
 		await this.send(conv, { text: loreCheckRequest(path, script.kind === 'selection'), context: [script], activePath: script.path, signal: opts.signal, onEvent: opts.onEvent, loreCheck: { scriptPath: path, resolve: opts.resolve } });
+	}
+
+	/**
+	 * What a brainstorm goes on: the open note's selection when there is one,
+	 * else the note. A blank note is enough with a typed beat. Refuses, with a
+	 * reason for the user, when there is nothing to pitch from. `active` is
+	 * what was open at the click, as for `loreScript`.
+	 */
+	async brainstormSubject(active: ActiveContext, typed: string): Promise<{ subject: BrainstormSubject; context: ContextItem[] }> {
+		const { path, selection } = active;
+		if (!path) throw new ProposalError('Open the script note to brainstorm for, then try again.');
+		const subject: BrainstormSubject = { path, selection: selection?.trim() ? selection : null, beat: typed.trim() || null };
+		if (subject.selection) return { subject, context: [{ kind: 'selection', label: 'Selection', path, content: subject.selection }] };
+		const content = await this.vault.readNote(path);
+		if (content?.trim()) return { subject, context: [{ kind: 'active', label: 'Active note', path, content }] };
+		if (!subject.beat) throw new ProposalError(`${baseName(path)} is empty. Type the beat to brainstorm in the message box, then try again.`);
+		return { subject, context: [] };
+	}
+
+	/** Brainstorm: a read-only turn on `subject`; the pitches land on the reply as a `BrainstormRecord`. */
+	async brainstorm(conv: Conversation, subject: BrainstormSubject, context: ContextItem[], opts: TurnOptions): Promise<void> {
+		await this.send(conv, { ...opts, text: brainstormRequest(subject), context, activePath: subject.path, brainstorm: subject });
+	}
+
+	/** Retry: ask again what the brainstorm that ended in reply `messageId` asked, reading the note as it is now. */
+	async retryBrainstorm(conv: Conversation, messageId: string, opts: TurnOptions): Promise<void> {
+		const at = conv.messages.findIndex((m) => m.id === messageId);
+		const record = conv.messages[at]?.brainstorm;
+		if (!record) throw new ProposalError('That brainstorm is no longer in this conversation.');
+		// The selection it was asked about is on the turn's user message, where the chat shows it.
+		const asked = conv.messages.slice(0, at).reverse().find((m) => m.role === 'user');
+		const { subject, context } = await this.brainstormSubject({ path: record.scriptPath, selection: asked?.context?.selection ?? null }, record.beat ?? '');
+		await this.brainstorm(conv, subject, context, opts);
+	}
+
+	/**
+	 * Draft this and Combine: an ordinary draft send whose words are the
+	 * pitches chosen from the brainstorm reply `messageId`, by their numbers on
+	 * the cards. `opts` is the send the composer would make, without its text.
+	 */
+	async draftPitches(conv: Conversation, messageId: string, numbers: readonly number[], opts: Omit<SendOptions, 'text' | 'loreCheck' | 'brainstorm' | 'pitchDraft'>): Promise<void> {
+		const pitches = conv.messages.find((m) => m.id === messageId)?.brainstorm?.pitches ?? [];
+		const text = pitchDraftRequest(pitches, numbers);
+		if (text === null) throw new ProposalError('Those pitches are no longer in this conversation.');
+		await this.send(conv, { ...opts, text, pitchDraft: true });
 	}
 
 	/** The issue and its check, or an error for a list that is gone. */
