@@ -1175,7 +1175,7 @@ export class ChatView extends ItemView {
 	}
 }
 
-/** The text of a reply shown as a plain reply: its content, without the pitches blocks of a brainstorm that gave too few for cards. */
+/** The text of a reply shown as a plain reply: its content, without the pitches block of a brainstorm that gave too few for cards. */
 function shownReply(m: StoredMessage): string {
 	return m.brainstorm ? withoutPitchBlock(m.content) : m.content;
 }
