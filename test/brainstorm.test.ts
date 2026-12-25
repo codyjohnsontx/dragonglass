@@ -193,6 +193,26 @@ describe('parsePitches', () => {
 		expect(parsePitches(`${block(PITCHES)}\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toEqual(PITCHES);
 	});
 
+	it('reads no pitches block quoted inside another code block', () => {
+		// A reply that shows the format as an example has not pitched anything.
+		for (const [open, close] of [['~~~~markdown', '~~~~'], ['````markdown', '````'], ['~~~', '~~~'], ['```markdown', '```']] as const) {
+			expect(parsePitches(`For example:\n\n${open}\n${block(PITCHES)}\n${close}`), open).toBeNull();
+		}
+		// A longer run of the same mark, or the other mark, does not end the outer block; a shorter one neither.
+		expect(parsePitches(`~~~~\n~~~\n${block(PITCHES)}\n~~~~`)).toBeNull();
+		expect(parsePitches(`\`\`\`\`\n~~~~\n${block(PITCHES)}\n\`\`\`\``)).toBeNull();
+		// An outer block never closed runs to the end of the reply.
+		expect(parsePitches(`~~~~markdown\n${block(PITCHES)}`)).toBeNull();
+	});
+
+	it('reads the pitches block that follows another code block or a quoted example', () => {
+		expect(parsePitches(`\`\`\`text\nnotes\n\`\`\`\n\n${block(PITCHES)}`)).toEqual(PITCHES);
+		expect(parsePitches(`~~~\nnotes\n~~~~~\n\n${block(PITCHES)}`)).toEqual(PITCHES);
+		expect(parsePitches(`The format:\n\n~~~~markdown\n${block(PITCHES.slice(0, 3))}\n~~~~\n\nThe pitches:\n\n${block(PITCHES)}`)).toEqual(PITCHES);
+		// Backticks inside a line of prose do not open a block.
+		expect(parsePitches(`\`\`\`not a fence\`\`\` in prose\n\n${block(PITCHES)}`)).toEqual(PITCHES);
+	});
+
 	it('reads no block but one opened with pitches', () => {
 		expect(parsePitches(block(PITCHES).replace('```pitches', '```pitch'))).toBeNull();
 		expect(parsePitches(block(PITCHES).replace('```pitches', '```'))).toBeNull();
@@ -211,6 +231,12 @@ describe('withoutPitchBlock', () => {
 	it('drops a block that was never closed to the end of the reply, and keeps other code blocks', () => {
 		expect(withoutPitchBlock(`Here:\n\n\`\`\`pitches\n${record(PITCHES[0]!)}`)).toBe('Here:');
 		expect(withoutPitchBlock('```draft\nINT. GATE - DAY\n```')).toBe('```draft\nINT. GATE - DAY\n```');
+	});
+
+	it('leaves a pitches block quoted inside another code block where it is', () => {
+		const example = `For example:\n\n~~~~markdown\n${block(PITCHES.slice(0, 2))}\n~~~~`;
+		expect(withoutPitchBlock(example)).toBe(example);
+		expect(withoutPitchBlock(`${example}\n\n${block(PITCHES.slice(0, 2))}\n\nWhich beat?`)).toBe(`${example}\n\nWhich beat?`);
 	});
 
 	it('takes out only the block the pitches are read from', () => {

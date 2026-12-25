@@ -457,8 +457,9 @@ note where it differs, and do not draft.
 
 The model answers with one fenced block opened with ```` ```pitches ````, one
 record per direction: `TITLE` and `PITCH`. `parsePitches` reads the first
-such block in the reply, and no block under another fence, and bounds what it
-keeps (`boundPitches`): a record needs both fields, a
+such block in the reply and steps over any other code block, so a pitches
+block quoted inside one is neither read nor taken out of the reply, and
+bounds what it keeps (`boundPitches`): a record needs both fields, a
 repeated title counts once, a title is cut to 80 characters at a word and a
 pitch to 400 at a sentence end, links and emphasis become plain text, and
 only the first 5 are kept. Fewer than 3 valid records, no block or an

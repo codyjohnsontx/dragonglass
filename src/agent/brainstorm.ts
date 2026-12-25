@@ -59,6 +59,8 @@ type PitchField = 'title' | 'pitch';
 
 const OPEN_FENCE = /^```pitches\s*$/i;
 const CLOSE_FENCE = '```';
+/** Any other code block's opening line, as Markdown reads one: three or more backticks or tildes, and no backtick after a backtick run. */
+const OTHER_FENCE = /^ {0,3}(?:(`{3,})[^`]*|(~{3,}).*)$/;
 /** `TITLE:` or `PITCH:` as models write them: numbered, in a list, bold, in any case. */
 const FIELD = /^[\s>*_#-]*(?:\d+[.)]\s*)?[*_]*(title|pitch)[*_]*\s*:[*_]*\s*(.*)$/i;
 
@@ -66,7 +68,8 @@ const FIELD = /^[\s>*_#-]*(?:\d+[.)]\s*)?[*_]*(title|pitch)[*_]*\s*:[*_]*\s*(.*)
  * The pitches of a reply, or null when it does not hold `MIN_PITCHES` of
  * them: no block, an unterminated one (a stopped turn) or too few records
  * with both a title and a pitch. Only the reply's first pitches block is
- * read, the one block the rules ask for. A record starts at its TITLE and a
+ * read, the one block the rules ask for, and not one quoted inside another
+ * code block. A record starts at its TITLE and a
  * field runs on to the next label, so a wrapped sentence loses nothing. A
  * repeated title is the same direction twice and counts once; past
  * `MAX_PITCHES` the rest are dropped.
@@ -78,11 +81,31 @@ export function parsePitches(content: string): Pitch[] | null {
 	return boundPitches(blockRecords(lines.slice(block.open + 1, block.close)).map((r) => ({ title: r.title ?? '', text: r.pitch ?? '' })));
 }
 
-/** Where a reply's first pitches block is: its opening line and its closing line, `close` -1 for a block never closed; null without one. */
+/**
+ * Where a reply's first pitches block is: its opening line and its closing
+ * line, `close` -1 for a block never closed; null without one. Another code
+ * block is stepped over whole, to the end of the reply when it is never
+ * closed: a pitches block inside it is a quoted example, not an answer, and
+ * cards made from it, or its lines taken out of the reply, would misquote
+ * the model.
+ */
 function pitchBlock(lines: readonly string[]): { open: number; close: number } | null {
-	const open = lines.findIndex((l) => OPEN_FENCE.test(l));
-	if (open < 0) return null;
-	return { open, close: lines.findIndex((l, i) => i > open && l.trimEnd() === CLOSE_FENCE) };
+	for (let i = 0; i < lines.length; i++) {
+		if (OPEN_FENCE.test(lines[i]!)) return { open: i, close: lines.findIndex((l, j) => j > i && l.trimEnd() === CLOSE_FENCE) };
+		const fence = OTHER_FENCE.exec(lines[i]!);
+		if (!fence) continue;
+		const mark = fence[1] ?? fence[2]!;
+		const end = lines.findIndex((l, j) => j > i && closesFence(l, mark));
+		if (end < 0) return null;
+		i = end;
+	}
+	return null;
+}
+
+/** Whether `line` ends the code block opened with `mark`: at least as many of the same character and nothing after them. */
+function closesFence(line: string, mark: string): boolean {
+	const run = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(line)?.[1];
+	return run !== undefined && run[0] === mark[0] && run.length >= mark.length;
 }
 
 /**

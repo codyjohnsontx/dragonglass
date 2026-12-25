@@ -14,8 +14,12 @@ export interface BrainstormCardOptions {
 	pitches: readonly Pitch[];
 	/** The numbers ticked for combining, kept by the view so a redraw keeps them. */
 	picked: Set<number>;
-	/** A turn is running, so nothing can be sent: the actions wait. */
-	busy: boolean;
+	/**
+	 * Whether a turn is running, so nothing can be sent and the actions wait.
+	 * Asked each time a control is made, not once: the Combine button is made
+	 * on a tick, which can come after the turn the cards were drawn under.
+	 */
+	busy: () => boolean;
 	/** Draft from the pitches with these numbers, as shown on the cards. */
 	draft: (numbers: number[]) => void;
 }
@@ -43,7 +47,7 @@ export function renderBrainstormCard(container: HTMLElement, opts: BrainstormCar
 		footer.toggleClass('is-empty', numbers.length < 2);
 		if (numbers.length < 2) return;
 		const combine = footer.createEl('button', { cls: 'mod-cta dg-pitch-combine', text: `Combine ${listNumbers(numbers)}`, attr: { 'aria-label': `Draft one scene that combines pitches ${listNumbers(numbers)}` } });
-		combine.disabled = opts.busy;
+		combine.disabled = opts.busy();
 		controls.push(combine);
 		combine.addEventListener('click', () => send(numbers));
 	};
@@ -58,14 +62,14 @@ export function renderBrainstormCard(container: HTMLElement, opts: BrainstormCar
 
 		const actions = item.createDiv({ cls: 'dg-pitch-actions' });
 		const draft = actions.createEl('button', { cls: 'dg-pitch-draft', text: 'Draft this', attr: { 'aria-label': `Draft the scene for pitch ${number}: ${pitch.title}` } });
-		draft.disabled = opts.busy;
+		draft.disabled = opts.busy();
 		draft.addEventListener('click', () => send([number]));
 
 		const pick = actions.createEl('label', { cls: 'dg-pitch-pick' });
 		const box = pick.createEl('input', { type: 'checkbox', attr: { 'aria-label': `Combine pitch ${number} with others` } });
 		pick.appendText('Combine');
 		box.checked = opts.picked.has(number);
-		box.disabled = opts.busy;
+		box.disabled = opts.busy();
 		item.toggleClass('is-picked', box.checked);
 		box.addEventListener('change', () => {
 			if (box.checked) opts.picked.add(number);

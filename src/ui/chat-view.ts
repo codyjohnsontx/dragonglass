@@ -542,7 +542,7 @@ export class ChatView extends ItemView {
 		renderBrainstormCard(wrap.createDiv(), {
 			pitches,
 			picked,
-			busy: this.abort !== null,
+			busy: () => this.abort !== null,
 			draft: (numbers) => void this.draftPitches(conv, m.id, numbers),
 		});
 	}
