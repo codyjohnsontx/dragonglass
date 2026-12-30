@@ -384,14 +384,15 @@ A check is more than one model turn. After the first, Dragonglass runs the
 same check again and adds anything the second finds on other lines; then it
 puts every flag back to the model beside the note it cites and drops the flags
 the model finds consistent with the note; and when a sequel canon note exists it
-asks which flags the note covers, either by saying what the line says or by
-overriding the lore the flag cites, and drops those. A flag whose note did not
-fit in full is never dropped by the second reading. The card says what each
-pass dropped, and when a pass gave no answer (then nothing is dropped). The status
-line under the reply names the pass that is running. A check therefore takes
-two to four model requests (the first check and the hunt, then verification
-and the canon pass when there are flags for them), plus any tool rounds,
-roughly three times the first turn on a local model; the usage line counts them.
+asks which flags that cite another note it covers, either by saying what the
+line says or by overriding the lore the flag cites, and drops those. A flag
+whose note did not fit in full is never dropped by the second reading. The card
+says what each pass dropped, and when a pass gave no answer (then nothing is
+dropped). The status line under the reply names the pass that is running. A
+check therefore takes two to four model requests (the first check and the hunt,
+then verification and the canon pass when there are flags for them), plus any
+tool rounds, roughly three times the first turn on a local model; the usage line
+counts them.
 
 The **sequel canon note** (`Sequel canon.md` unless you change it under
 Settings → Writing) records deliberate changes to the original lore. Write it

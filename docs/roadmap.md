@@ -87,10 +87,11 @@ without redesigning the provider or tool architecture.
 - **Lore check passes.** After the first check, a second full check adds the
   flags it finds on other lines, every flag is read again against the note it
   cites and dropped when the note does not contradict the line, and, with a
-  sequel canon note present, each flag is tested against the note and dropped
-  when the note covers the line or overrides the lore the flag cites. Each
-  drop is counted on the card, a pass with no verdict drops nothing and says
-  so, and the passes' cost shows in the usage line (decision 23).
+  sequel canon note present, each flag that cites another note is tested
+  against the canon note and dropped when that covers the line or overrides
+  the lore the flag cites. Each drop is counted on the card, a pass with no
+  verdict drops nothing and says so, and the passes' cost shows in the usage
+  line (decision 23).
 - **Draft requests without write tools.** A first draft request the
   recogniser catches, sent with a note from the script folder open, that names
   no note and asks for no change goes without the write tools, as a revision

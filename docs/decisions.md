@@ -813,6 +813,19 @@ Two earlier measurements were discarded for lab faults: one where the lab
 could not resolve a flag's cite of the canon note, and one where it could not
 hand the canon note to the verification pass; Obsidian's vault does both.
 
+The canon pass later stopped reading flags that cite the canon note itself. On
+a second made-up vault, five qwen3:8b checks of a scene that contradicts the
+canon note raised 14 such flags, all real; verification kept all 14 and the
+canon pass called 8 of them covered. The two flags it dropped rightly, on a
+scene that agrees with the canon note, both cited a lore note. "Does the canon
+note cover this line, or override the lore the flag cites?" has no sense when
+the note cited is the canon note, and whether that note contradicts the line is
+what verification has just been asked, so code leaves those flags out and no
+prompt changed. The price is a flag that cites the canon note for a line that
+agrees with it (seen in the runs above) when verification does not drop it: it
+now stays on the card, where Intentional settles it, instead of getting a
+second reading that lost more than half of the real ones.
+
 ## 24. A first draft request goes without the write tools, recognised by its words
 
 Decision 22 left drafts with the canon note present calling write tools: with
