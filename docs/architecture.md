@@ -429,7 +429,7 @@ and goes in the user's `sources` record, so citing it counts as read.
 `canonRule` (drafting) and `loreCheckRules` tell the model it wins. An
 Intentional entry quotes the script line, which is what `inCanon` looks for;
 a change the owner wrote in their own words has no line to match, so the
-canon pass above puts the flags to the model beside the note.
+canon pass above puts the flags that cite another note to the model beside it.
 
 ## Source markers
 

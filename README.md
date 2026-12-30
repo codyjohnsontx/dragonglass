@@ -399,9 +399,9 @@ Settings → Writing) records deliberate changes to the original lore. Write it
 yourself or let Intentional add to it. It goes with every message and the model
 is told it overrides the other notes for drafting and for the lore check. A line
 added through Intentional is reliable: it is never flagged again. A change in
-your own words is put to the model once more for every flag a check finds, and
-a flag on a line the note covers, or resting on lore it overrides, is dropped;
-how often that holds depends on
+your own words is put to the model once more for every flag that cites another
+note, and such a flag on a line the canon note covers, or resting on lore it
+overrides, is dropped; how often that holds depends on
 the model (figures under "What works"). A draft is not guaranteed to follow
 the canon note. A draft request the plugin recognises, sent with a note from
 the script folder open, goes without the write tools, so the model does not

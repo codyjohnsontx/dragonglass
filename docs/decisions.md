@@ -751,7 +751,8 @@ the verdict that keeps a flag for the same reason.
 
 Order: hunt, then verification, then canon. Verification runs over the hunt's
 flags too, so a second run's false flags get the same reading as the first's.
-The canon pass is last and only with a canon note, over whatever is left.
+The canon pass is last and only with a canon note, over whatever is left that
+cites another note (why, at the end of this decision).
 
 What a pass may do: drop, never add or rewrite. Verification drops a flag the
 model finds consistent with its note, shown in full (with no cited note

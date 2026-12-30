@@ -86,7 +86,7 @@ export interface LoreCheckRecord {
 	notesUnchecked?: true;
 	/** Flags dropped because the canon note covers their line. */
 	canonDropped?: number;
-	/** The canon pass gave no verdict, so the flags listed were not tested against the canon note. */
+	/** The canon pass gave no verdict, so the flags listed that cite another note were not tested against the canon note. */
 	canonUnchecked?: true;
 	/** The user stopped the turn before the passes after the first check were done. */
 	passesStopped?: true;
