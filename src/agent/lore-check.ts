@@ -33,7 +33,8 @@ import type { VaultPort } from '../vault/port';
  * request that puts every flag beside the note it cites and the script and
  * asks whether the note contradicts the line (flags the model finds
  * consistent are dropped); and, when a sequel canon note went with the check,
- * one more that asks which flags the canon note covers (those are dropped).
+ * one more that asks which flags citing another note it covers (those are
+ * dropped).
  * Each drop is counted on the card, and a pass that gives no verdict drops
  * nothing and says so: a flag shown is read and ignored, a true flag dropped
  * is lost. Stop ends the passes, and the card says they were stopped.
@@ -85,7 +86,7 @@ export interface LoreCheckRecord {
 	notesUnchecked?: true;
 	/** Flags dropped because the canon note covers their line. */
 	canonDropped?: number;
-	/** The canon pass gave no verdict, so the flags listed were not tested against the canon note. */
+	/** The canon pass gave no verdict, so the flags listed that cite another note were not tested against the canon note. */
 	canonUnchecked?: true;
 	/** The user stopped the turn before the passes after the first check were done. */
 	passesStopped?: true;
@@ -653,7 +654,10 @@ export interface SecondPassOutcome extends Pick<LoreCheckRecord, 'issues' | 'lef
  * listed, since a line is listed once, and its flags that fail grounding join
  * the left-out count, except exact repeats of the first check's records, which
  * that check counted already. Verification and the canon pass run only over flags
- * that remain; the canon pass only when a canon note went with the check.
+ * that remain; the canon pass only when a canon note went with the check, and
+ * never over a flag that cites the canon note: that note is what the flag
+ * rests on, not lore it could override, and verification has read the two
+ * together. Asked anyway, a small model answers that the note covers it.
  * Stop ends the passes where it finds them, keeping what was decided so far,
  * and is reported as `passesStopped`, not as a pass that gave no answer.
  */
@@ -720,13 +724,15 @@ export async function runSecondPasses(first: Pick<LoreCheckRecord, 'issues' | 'l
 	add(verified.usage);
 	if (o.signal.aborted) return stopped();
 	if (verified.failed) out.notesUnchecked = true;
-	if (!o.canon || out.issues.length === 0) return out;
+	const canonPath = o.canon?.path;
+	const tested = out.issues.filter((i) => i.notePath !== canonPath);
+	if (!o.canon || tested.length === 0) return out;
 
-	const m = out.issues.length;
+	const m = tested.length;
 	o.onEvent({ type: 'status', message: `Testing ${m === 1 ? 'the flag' : `${m} flags`} against the sequel canon note…` });
 	request();
-	const canon = await checkFlagsAgainstCanon(o.provider, o.model, out.issues, o.canon, o.scriptPath, o.signal, { maxCharsPerNote: o.maxCharsPerNote, noteTokens: o.noteTokens, onThinking: think });
-	out.issues = canon.issues;
+	const canon = await checkFlagsAgainstCanon(o.provider, o.model, tested, o.canon, o.scriptPath, o.signal, { maxCharsPerNote: o.maxCharsPerNote, noteTokens: o.noteTokens, onThinking: think });
+	out.issues = out.issues.filter((i) => !tested.includes(i) || canon.issues.includes(i));
 	if (canon.dropped > 0) out.canonDropped = canon.dropped;
 	add(canon.usage);
 	if (o.signal.aborted) return stopped();

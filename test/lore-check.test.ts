@@ -1070,6 +1070,90 @@ describe('the canon second pass', () => {
 			expect(requests).toHaveLength(1);
 		});
 
+		describe('a flag that cites the canon note itself', () => {
+			const CANON = 'Sequel canon.md';
+			const flag = (line: string, says: string, notePath: string): LoreIssue => ({ id: line, line, says, note: notePath.replace(/^.*\/|\.md$/g, ''), notePath });
+			// The flags qwen3:8b raised over ten recorded checks, five on a scene that agrees with the canon note and five on one that contradicts it.
+			const sister = flag('Our sister Perrin begged me to hide you.', 'Tamsin has no sister.', 'Characters/Tamsin.md');
+			const hesper = flag('Hesper signed your warrant herself, last week.', 'Hesper died in The Burning, in Year 209.', 'Characters/Hesper.md');
+			const order = flag('I led the Mutiny the year before the Burning. They have waited long enough.', 'The Mutiny was in Year 212. The Burning was in Year 209.', 'Events/The Mutiny.md');
+			const bell = flag('Run again and I ring the bell for you.', 'The harbour bell is rung only for a death.', 'Places/Greywater.md');
+			const brother = flag('My brother Perrin will speak for me there.', "Perrin is Tamsin's sister, not her brother.", CANON);
+			const eye = flag('You lost that eye in the Burning. You will lose more at Thornwick.', 'Corin lost his eye in The Mutiny at Thornwick, not in the Burning.', CANON);
+			const captain = flag('Then say it plainly, Captain Odile.', 'Odile is Admiral of the Lantern Fleet now. Nobody calls her Captain.', CANON);
+			const flagCount = (request: ChatRequest) => request.messages[1]!.content.match(/^FLAG \d+$/gm)?.length;
+			/** Runs the passes over `flags` with nothing from the hunt and every note readable. */
+			const check = (flags: LoreIssue[], replies: StreamEvent[][]) => {
+				const { requests, events, opts } = passes(replies, { hunt: hunting(ended(block())), readNote: () => Promise.resolve('The note.') });
+				return runSecondPasses({ issues: flags }, opts).then((out) => ({ out, requests, events }));
+			};
+
+			it.each<[string, Array<[LoreIssue, string]>, LoreIssue[]]>([
+				['agrees, run 1', [[hesper, 'CONTRADICTED']], []],
+				['agrees, run 2', [[hesper, 'CONTRADICTED'], [order, 'CONTRADICTED']], []],
+				['agrees, run 3', [[sister, 'COVERED'], [hesper, 'SILENT'], [order, 'SILENT']], [sister]],
+				['agrees, run 4', [[hesper, 'CONTRADICTED'], [order, 'CONTRADICTED']], []],
+				['agrees, run 5', [[sister, 'COVERED'], [order, 'SILENT']], [sister]],
+				['contradicts, run 1', [[brother, 'COVERED'], [eye, 'COVERED'], [bell, 'CONTRADICTED']], []],
+				['contradicts, run 2', [[eye, 'COVERED'], [brother, 'COVERED'], [bell, 'SILENT'], [captain, 'COVERED']], []],
+				['contradicts, run 3', [[eye, 'CONTRADICTED'], [brother, 'CONTRADICTED'], [captain, 'CONTRADICTED']], []],
+				['contradicts, run 4', [[brother, 'COVERED'], [eye, 'CONTRADICTED'], [captain, 'CONTRADICTED']], []],
+				['contradicts, run 5', [[brother, 'COVERED'], [eye, 'CONTRADICTED'], [captain, 'COVERED']], []],
+			])('drops only what the canon note covers with the recorded verdicts of a scene that %s', async (_, recorded, dropped) => {
+				const { requests, opts } = passes([], { hunt: hunting(ended(block())), readNote: () => Promise.resolve('The note.') });
+				const provider = {
+					id: 'ollama',
+					capabilities: { toolCalling: true },
+					async *chat(request: ChatRequest) {
+						requests.push(request);
+						await Promise.resolve();
+						if (requests.length === 1) yield* verdicts('verify', ...recorded.map(() => 'CONTRADICTS'));
+						// The recorded verdict of each flag asked about, so the recorded reply when it is all of them.
+						else yield* verdicts('canon', ...recorded.filter(([issue]) => request.messages[1]!.content.includes(`LINE: ${issue.line}`)).map(([, verdict]) => verdict));
+					},
+				} as unknown as Provider;
+				const flags = recorded.map(([issue]) => issue);
+				const out = await runSecondPasses({ issues: flags }, { ...opts, provider });
+				expect(out.issues).toEqual(flags.filter((issue) => !dropped.includes(issue)));
+				expect(out.canonDropped).toBe(dropped.length || undefined);
+				expect(out.canonUnchecked).toBeUndefined();
+			});
+
+			it('stays out of the request, and the verdicts still reach the flags they were given for', async () => {
+				const { out, requests, events } = await check([brother, bell, eye, sister, captain, order], [verdicts('verify', ...Array.from({ length: 6 }, () => 'CONTRADICTS')), verdicts('canon', 'SILENT', 'COVERED', 'CONTRADICTED')]);
+				expect(out.issues).toEqual([brother, bell, eye, captain, order]);
+				expect(out).toMatchObject({ canonDropped: 1, requests: 3 });
+				const text = requests[1]!.messages[1]!.content;
+				expect(flagCount(requests[1]!)).toBe(3);
+				expect(text).toContain(`FLAG 1\nLINE: ${bell.line}`);
+				expect(text).toContain(`FLAG 2\nLINE: ${sister.line}`);
+				expect(text).toContain(`FLAG 3\nLINE: ${order.line}`);
+				expect(text).not.toContain(`NOTE: ${CANON}`);
+				expect(events.at(-2)).toEqual({ type: 'status', message: 'Testing 3 flags against the sequel canon note…' });
+			});
+
+			it('makes no request when no other flag is left', async () => {
+				const { out, requests, events } = await check([brother, captain], [verdicts('verify', 'CONTRADICTS', 'CONTRADICTS')]);
+				expect(out.issues).toEqual([brother, captain]);
+				expect(out.requests).toBe(2);
+				expect(out.canonUnchecked).toBeUndefined();
+				expect(requests).toHaveLength(1);
+				expect(events.filter((ev) => ev.type === 'status')).toHaveLength(2);
+			});
+
+			it('is still dropped by the verification when its line agrees with the canon note', async () => {
+				const { out } = await check([brother, sister], [verdicts('verify', 'CONSISTENT', 'CONTRADICTS'), verdicts('canon', 'COVERED')]);
+				expect(out.issues).toEqual([]);
+				expect(out).toMatchObject({ notesDropped: 1, canonDropped: 1 });
+			});
+
+			it('is kept beside the rest when the canon pass gives no verdict', async () => {
+				const { out } = await check([sister, brother], [verdicts('verify', 'CONTRADICTS', 'CONTRADICTS'), [{ type: 'text', delta: 'Unsure.' }, { type: 'done', finishReason: 'stop' }]]);
+				expect(out.issues).toEqual([sister, brother]);
+				expect(out.canonUnchecked).toBe(true);
+			});
+		});
+
 		it('says when the canon pass gave no verdict', async () => {
 			const { opts } = passes([verdicts('verify', 'CONTRADICTS', 'CONTRADICTS'), [{ type: 'text', delta: 'Unsure.' }, { type: 'done', finishReason: 'stop' }]], { hunt: hunting(ended(block())) });
 			expect(await runSecondPasses({ issues }, opts)).toMatchObject({ issues, canonUnchecked: true });

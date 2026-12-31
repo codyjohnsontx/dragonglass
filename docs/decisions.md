@@ -751,7 +751,8 @@ the verdict that keeps a flag for the same reason.
 
 Order: hunt, then verification, then canon. Verification runs over the hunt's
 flags too, so a second run's false flags get the same reading as the first's.
-The canon pass is last and only with a canon note, over whatever is left.
+The canon pass is last and only with a canon note, over whatever is left that
+cites another note (why, at the end of this decision).
 
 What a pass may do: drop, never add or rewrite. Verification drops a flag the
 model finds consistent with its note, shown in full (with no cited note
@@ -812,6 +813,31 @@ block, so a reply that restates the format or gives no block changes nothing.
 Two earlier measurements were discarded for lab faults: one where the lab
 could not resolve a flag's cite of the canon note, and one where it could not
 hand the canon note to the verification pass; Obsidian's vault does both.
+
+The canon pass later stopped reading flags that cite the canon note itself. On
+a second made-up vault, five qwen3:8b checks of a scene that contradicts the
+canon note raised 14 such flags, all real; verification kept all 14 and the
+canon pass called 8 of them covered. The two flags it dropped rightly, on a
+scene that agrees with the canon note, both cited a lore note. "Does the canon
+note cover this line, or override the lore the flag cites?" has no sense when
+the note cited is the canon note, and whether that note contradicts the line is
+what verification has just been asked, so code leaves those flags out and no
+prompt changed. The price is a flag that cites the canon note for a line that
+agrees with it (seen in the runs above) when verification does not drop it: it
+now stays on the card, where Intentional settles it, instead of getting a
+second reading that lost more than half of the real ones.
+
+Measured with the change on the same two scenes, before and after, with one
+small local model (qwen3:8b), five runs each on two short test scripts. On the
+scene that contradicts the canon note, 15 of 15 contradictions were caught
+against 6 of 15, and the canon pass dropped none of the real flags against 8.
+On the scene that agrees with it, 7 of 10 were caught against 8, the 3 misses
+never raised by the model; the canon pass dropped 1 flag the note covers,
+rightly, and there were no false flags. The first scene drew 4 false flags
+against 2, all the same one, about the harbour bell against a lore note: the
+model raised it in 4 of 5 runs instead of 2, in the checks that run before the
+changed code, and the canon pass was asked about it and kept it every time,
+before and after.
 
 ## 24. A first draft request goes without the write tools, recognised by its words
 

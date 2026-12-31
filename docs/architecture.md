@@ -377,8 +377,9 @@ flags are dropped (`notesDropped`), except those whose note was cut or could
 not be read, which are kept whatever the verdict; when that is every flag,
 the request is not made and `notesUnchecked` is set. The **canon pass**
 (`checkFlagsAgainstCanon`) runs when a canon note went with the check and
-flags remain: one request with the canon note, cut to the note budget, and
-the flags, asking per flag
+flags that cite another note remain: one request with the canon note, cut to
+the note budget, and those flags (one that cites the canon note itself stays
+on verification's word), asking per flag
 whether the note COVERS the line (states what it says, or overrides the lore
 fact the flag cites), CONTRADICTS it (which wins over COVERED) or is SILENT; covered flags
 are dropped (`canonDropped`). Each pass answers in a fenced block of `FLAG n:
@@ -436,7 +437,7 @@ and goes in the user's `sources` record, so citing it counts as read.
 `canonRule` (drafting) and `loreCheckRules` tell the model it wins. An
 Intentional entry quotes the script line, which is what `inCanon` looks for;
 a change the owner wrote in their own words has no line to match, so the
-canon pass above puts the flags to the model beside the note.
+canon pass above puts the flags that cite another note to the model beside it.
 
 ## Brainstorm
 
