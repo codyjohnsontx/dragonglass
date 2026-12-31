@@ -7,12 +7,12 @@ import { AnswerSources, VaultCitationStatus, VaultEntry } from '../agent/sources
  * for this answer, unless an earlier turn of the conversation predates
  * source records, when it is left unflagged; "From the web" with each cited
  * [web N] page, once web search results exist. Under a draft that cites no
- * note, or a lore check, the vault list is the notes the turn's tools read, headed so.
+ * note, a lore check or a brainstorm's pitches, the vault list is the notes the turn read, headed so.
  */
 export function renderSourcesList(parent: HTMLElement, sources: AnswerSources): HTMLElement {
 	const box = parent.createDiv({ cls: 'dg-sources' });
 	if (sources.vault.length > 0) {
-		box.createDiv({ cls: 'dg-sources-heading', text: sources.readFor === 'draft' ? 'Read for this draft' : sources.readFor === 'check' ? 'Read for this check' : 'From your vault' });
+		box.createDiv({ cls: 'dg-sources-heading', text: sources.readFor ? READ_FOR[sources.readFor] : 'From your vault' });
 		const list = box.createEl('ul', { cls: 'dg-sources-list' });
 		for (const entry of sources.vault) vaultItem(list, entry);
 	}
@@ -33,6 +33,12 @@ export function renderSourcesList(parent: HTMLElement, sources: AnswerSources): 
 	}
 	return box;
 }
+
+const READ_FOR: Record<NonNullable<AnswerSources['readFor']>, string> = {
+	draft: 'Read for this draft',
+	check: 'Read for this check',
+	pitches: 'Read for these pitches',
+};
 
 const FLAGS: Record<VaultCitationStatus, string | null> = {
 	read: null,

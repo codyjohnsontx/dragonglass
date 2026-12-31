@@ -419,7 +419,7 @@ button.dg-chip {
 
 .dg-composer-row {
 	display: flex;
-	justify-content: space-between;
+	flex-wrap: wrap;
 	gap: var(--size-2-2);
 }
 
@@ -959,4 +959,109 @@ button.dg-chip {
 	margin-top: var(--size-4-2);
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+}
+
+/* Brainstorm: one header row, then each pitch as a card with its number, title, a sentence or two and its two actions. */
+.dg-pitches {
+	margin-top: var(--size-2-3);
+}
+
+.dg-pitches-header {
+	display: flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	font-weight: var(--font-semibold);
+}
+
+.dg-pitches-icon {
+	display: inline-flex;
+	color: var(--interactive-accent);
+}
+
+.dg-pitches-icon svg {
+	width: var(--icon-s);
+	height: var(--icon-s);
+}
+
+.dg-pitch-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dg-pitch {
+	margin-top: var(--size-4-2);
+	padding: var(--size-4-2) var(--size-4-3);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	background-color: var(--background-primary);
+}
+
+.dg-pitch.is-picked {
+	border-color: var(--interactive-accent);
+}
+
+.dg-pitch-title {
+	display: flex;
+	align-items: baseline;
+	gap: var(--size-4-2);
+	font-weight: var(--font-semibold);
+	overflow-wrap: anywhere;
+}
+
+.dg-pitch-number {
+	color: var(--text-faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.dg-pitch-text {
+	margin-top: var(--size-2-2);
+	overflow-wrap: anywhere;
+}
+
+.dg-pitch-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-2-2);
+	margin-top: var(--size-2-3);
+}
+
+.dg-pitch-draft,
+.dg-pitch-combine {
+	height: auto;
+	padding: 0 var(--size-4-2);
+	line-height: 1.8;
+	font-size: var(--font-ui-smaller);
+}
+
+.dg-pitch-pick {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--size-2-2);
+	margin-left: auto;
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	cursor: pointer;
+}
+
+.dg-pitch-pick input[type='checkbox'] {
+	margin: 0;
+}
+
+.dg-pitches-footer {
+	display: flex;
+	justify-content: flex-end;
+	margin-top: var(--size-4-2);
+}
+
+.dg-pitches-footer.is-empty {
+	display: none;
+}
+
+/* A brainstorm that gave too few pitches: one line under the reply. */
+.dg-pitches-failed {
+	margin-top: var(--size-2-2);
+	color: var(--text-warning);
+	font-size: var(--font-ui-small);
 }
