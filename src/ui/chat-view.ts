@@ -1,13 +1,15 @@
 import { debounce, ItemView, MarkdownRenderer, Notice, Platform, Scope, setIcon, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import { ContextChoice, ContextItem, readContext } from '../agent/context';
+import { latestPitches, parseCombine, shownReply } from '../agent/brainstorm';
 import { draftVersions, parseDraft } from '../agent/drafting';
 import { AnswerSources, answerSources, linkWebMarkers, WebSource } from '../agent/sources';
 import { RunEvent } from '../agent/runtime';
-import { DragonglassCore } from '../core';
+import { DragonglassCore, SendOptions } from '../core';
 import { Conversation, ProposalTurn, proposalTurns, StoredMessage, TurnUsage, usageByTurn } from '../persistence/conversation';
 import { modelChoices, ModelMenu, withConfiguredModel } from '../providers/model-choices';
 import { ModelInfo, PROVIDER_IDS, ProviderErrorKind, ProviderId, ToolCall } from '../providers/types';
 import { ActiveContext } from '../vault/port';
+import { ProposalError } from '../vault/proposals';
 import { baseName } from '../vault/paths';
 import { ConfirmModal } from './confirm-modal';
 import { renderBatchCard, renderProposalCard } from './proposal-card';
@@ -18,6 +20,7 @@ import { isSendKey, sendShortcutLabel } from './composer-keys';
 import { renderWebSearchApproval } from './web-approval';
 import { labelInsertButtons, renderDraftCard, renderDraftRef } from './draft-card';
 import { renderLoreCard } from './lore-card';
+import { renderBrainstormCard, renderBrainstormFailed, setPitchActionsBusy } from './brainstorm-card';
 import { chosenSelection, selectionAlreadySent, SentSelection, sentSelectionAfter } from './sent-selection';
 import type { WebSearchDecision, WebSearchRequest } from '../tools/web-tools';
 
@@ -51,6 +54,7 @@ export class ChatView extends ItemView {
 	private inputEl!: HTMLTextAreaElement;
 	private sendBtn!: HTMLButtonElement;
 	private loreBtn!: HTMLButtonElement;
+	private brainstormBtn!: HTMLButtonElement;
 	private statusEl!: HTMLElement;
 	/** Shared visually-hidden live region announcing a successful copy to screen readers. */
 	private copyStatusEl!: HTMLElement;
@@ -75,6 +79,8 @@ export class ChatView extends ItemView {
 	private pendingApproval: { conv: Conversation; card: HTMLElement } | null = null;
 	/** The draft version shown in each thread's card, by thread id, with the thread's version count when it was picked: a redraw keeps the user's place until a new version arrives. */
 	private readonly shownDraft = new Map<string, { id: string; of: number }>();
+	/** The pitch numbers ticked for combining on each brainstorm reply, by message id, so a redraw keeps them. */
+	private readonly pickedPitches = new Map<string, Set<number>>();
 	/** The conversation whose turn is running, while one is. */
 	private liveConv: Conversation | null = null;
 	private lastStatus: { state: 'ok' | 'error' | 'checking'; title: string } | null = null;
@@ -382,15 +388,21 @@ export class ChatView extends ItemView {
 				if (sources?.list) renderSourcesList(wrap, sources.list);
 			} else if (m.draft && this.conv) {
 				this.renderDraftMessage(this.conv, m, wrap, sources);
-			} else if (m.content) {
-				const body = wrap.createDiv({ cls: 'dg-msg-body markdown-rendered' });
-				void MarkdownRenderer.render(this.app, linkWebMarkers(m.content, sources?.web ?? []), body, '', this).then(() => markUnresolvedLinks(this.app, body));
+			} else if (m.brainstorm?.pitches.length && this.conv) {
+				this.renderBrainstormMessage(this.conv, m, wrap);
 				if (sources?.list) renderSourcesList(wrap, sources.list);
-				const actions = this.addCopyButton(wrap, m.content);
+			} else if (shownReply(m)) {
+				const text = shownReply(m);
+				const body = wrap.createDiv({ cls: 'dg-msg-body markdown-rendered' });
+				void MarkdownRenderer.render(this.app, linkWebMarkers(text, sources?.web ?? []), body, '', this).then(() => markUnresolvedLinks(this.app, body));
+				if (sources?.list) renderSourcesList(wrap, sources.list);
+				const actions = this.addCopyButton(wrap, text);
 				if (this.conv && sources?.list?.web.some((w) => w.source)) this.renderResearch(this.conv, m, wrap, actions);
 			} else if (sources?.list) {
 				renderSourcesList(wrap, sources.list);
 			}
+			// A brainstorm that gave too few pitches: what else the model said above, then a line saying so.
+			if (m.brainstorm && m.brainstorm.pitches.length === 0 && !m.error && !m.interrupted) renderBrainstormFailed(wrap);
 			// A call whose result never arrived (the run died first) has no result row to live on.
 			const unanswered = opts.live ? [] : (m.toolCalls ?? []).filter((c) => !this.conv?.messages.some((t) => t.role === 'tool' && t.toolCallId === c.id));
 			if (unanswered.length > 0) {
@@ -520,6 +532,29 @@ export class ChatView extends ItemView {
 		if (this.conv !== conv) return;
 		const card = this.messagesEl.querySelector<HTMLElement>(`[data-lore-check="${messageId}"]`);
 		if (card) this.drawLoreCard(conv, messageId, card);
+	}
+
+	/** A reply that ended a brainstorm with pitches: the cards, in place of the reply's own text. */
+	private renderBrainstormMessage(conv: Conversation, m: StoredMessage, wrap: HTMLElement): void {
+		const pitches = m.brainstorm?.pitches ?? [];
+		let picked = this.pickedPitches.get(m.id);
+		if (!picked) this.pickedPitches.set(m.id, (picked = new Set()));
+		renderBrainstormCard(wrap.createDiv(), {
+			pitches,
+			picked,
+			busy: () => this.abort !== null,
+			draft: (numbers) => void this.draftPitches(conv, m.id, numbers),
+		});
+	}
+
+	/** Run a step that can refuse with a reason for the user, shown as a Notice. */
+	private async notifying(run: () => Promise<void>): Promise<void> {
+		try {
+			await run();
+		} catch (e) {
+			if (!(e instanceof ProposalError)) throw e;
+			new Notice(e.message, 8000);
+		}
 	}
 
 	/** The Stopped note and usage line of a stopped reply, drawn after its tool results. */
@@ -775,6 +810,8 @@ export class ChatView extends ItemView {
 		this.loreBtn.setText(active.selection ? 'Check lore of selection' : 'Check lore');
 		this.loreBtn.disabled = !active.path || this.abort !== null;
 		this.loreBtn.setAttribute('aria-label', active.path ? `Check ${active.selection ? 'the selection in ' : ''}${active.path} against the vault's lore` : 'Open a script note to check its lore');
+		this.brainstormBtn.disabled = !active.path || this.abort !== null;
+		this.brainstormBtn.setAttribute('aria-label', active.path ? `Pitch directions for ${active.selection ? 'the selection in ' : ''}${active.path}, or for the beat typed in the message box` : 'Open a script note to brainstorm for');
 	}
 
 	private selectionIncluded(active: ActiveContext): boolean {
@@ -801,6 +838,8 @@ export class ChatView extends ItemView {
 		const row = c.createDiv({ cls: 'dg-composer-row' });
 		this.loreBtn = row.createEl('button', { cls: 'dg-lore-run', text: 'Check lore' });
 		this.loreBtn.addEventListener('click', () => void this.checkLore());
+		this.brainstormBtn = row.createEl('button', { cls: 'dg-brainstorm-run', text: 'Brainstorm' });
+		this.brainstormBtn.addEventListener('click', () => void this.brainstorm());
 		this.sendBtn = row.createEl('button', { cls: 'mod-cta dg-send', text: 'Send' });
 		this.sendBtn.addEventListener('click', () => void (this.abort ? this.stop() : this.submit()));
 	}
@@ -813,7 +852,37 @@ export class ChatView extends ItemView {
 		const text = this.inputEl.value.trim();
 		if (!text || !this.conv || this.abort) return;
 		const conv = this.conv;
+		// "combine 2 and 4" is the Combine button, typed: a draft from the latest pitches, not a message.
+		const numbers = parseCombine(text);
+		const latest = numbers ? latestPitches(conv.messages) : null;
+		if (numbers && latest) {
+			const count = latest.pitches.length;
+			if (numbers.some((n) => n > count)) {
+				new Notice(`There are ${count} pitches, so combine takes numbers from 1 to ${count}.`, 8000);
+				return;
+			}
+			this.inputEl.value = '';
+			await this.draftPitches(conv, latest.messageId, numbers);
+			return;
+		}
 		this.inputEl.value = '';
+		await this.sendWithContext(conv, (send) => this.core.send(conv, { ...send, text }));
+	}
+
+	/** Draft this and Combine: the draft request for those pitches, sent as the composer would send it. */
+	private async draftPitches(conv: Conversation, messageId: string, numbers: number[]): Promise<void> {
+		if (this.abort) return;
+		// A combine uses up its ticks; Draft this leaves a combination in the making alone.
+		if (numbers.length > 1) this.pickedPitches.delete(messageId);
+		await this.sendWithContext(conv, (send) => this.notifying(() => this.core.draftPitches(conv, messageId, numbers, send)));
+	}
+
+	/**
+	 * Run a turn that sends what the composer has chosen as context: the
+	 * choice is taken here, at the click, and `send` gets everything a send
+	 * needs but its words.
+	 */
+	private async sendWithContext(conv: Conversation, send: (opts: Omit<SendOptions, 'text'>) => Promise<void>): Promise<void> {
 		const choice = this.contextChoice();
 		this.attachments = [];
 		// Shown as sent from the click; settled once the send has run.
@@ -824,8 +893,7 @@ export class ChatView extends ItemView {
 			const before = conv.messages.length;
 			try {
 				const context = await readContext(this.core.vault, choice);
-				await this.core.send(conv, {
-					text,
+				await send({
 					context,
 					activePath: choice.active.path,
 					signal,
@@ -857,6 +925,25 @@ export class ChatView extends ItemView {
 	}
 
 	/**
+	 * The Brainstorm button: a turn of its own on the open note or its
+	 * selection, with what is typed in the message box as the beat. The typed
+	 * text is kept when the request is refused.
+	 */
+	private async brainstorm(): Promise<void> {
+		const conv = this.conv;
+		if (!conv || this.abort) return;
+		const active = this.core.vault.getActiveContext();
+		const typed = this.inputEl.value;
+		await this.runTurn(conv, (signal, onEvent) =>
+			this.notifying(async () => {
+				const { subject, context } = await this.core.brainstormSubject(active, typed);
+				if (this.inputEl.value === typed) this.inputEl.value = '';
+				await this.core.brainstorm(conv, subject, context, { signal, onEvent });
+			}),
+		);
+	}
+
+	/**
 	 * Run one turn with the composer in its Stop state, rendering events as they
 	 * arrive. It takes the Stop state before its first await, so a second click
 	 * cannot start another turn. Callers take what the user chose (the open note,
@@ -868,6 +955,8 @@ export class ChatView extends ItemView {
 		this.abort = new AbortController();
 		this.liveConv = conv;
 		this.loreBtn.disabled = true;
+		this.brainstormBtn.disabled = true;
+		setPitchActionsBusy(this.messagesEl, true);
 		this.sendBtn.setText('Stop');
 		this.sendBtn.removeClass('mod-cta');
 		this.sendBtn.addClass('mod-warning');
@@ -886,6 +975,8 @@ export class ChatView extends ItemView {
 			this.sendBtn.addClass('mod-cta');
 			this.sendBtn.removeClass('mod-warning');
 			if (this.conv === conv) this.renderMessages();
+			// Another conversation was opened meanwhile, and drawn while this turn still held its actions.
+			else setPitchActionsBusy(this.messagesEl, false);
 			await this.renderHeader();
 			this.renderContextBar();
 		}
@@ -971,11 +1062,18 @@ export class ChatView extends ItemView {
 						// The reply drafted scene text: show the draft card now, not after the turn.
 						this.liveEl.remove();
 						this.renderDraftMessage(conv, stored, wrap);
+					} else if (stored?.brainstorm?.pitches.length && wrap) {
+						this.liveEl.remove();
+						this.renderBrainstormMessage(conv, stored, wrap);
+					} else if (stored?.brainstorm && !shownReply(stored)) {
+						// Too few pitches and nothing else said: the line comes with the turn's final render.
+						this.liveEl.remove();
 					} else if (ev.content) {
 						const live = this.liveEl;
-						void MarkdownRenderer.render(this.app, ev.content, live, '', this).then(() => markUnresolvedLinks(this.app, live));
+						const text = stored ? shownReply(stored) : ev.content;
+						void MarkdownRenderer.render(this.app, text, live, '', this).then(() => markUnresolvedLinks(this.app, live));
 						// The run may go on with tool rounds; the reply is copyable as soon as it is complete.
-						if (this.liveEl.parentElement) this.addCopyButton(this.liveEl.parentElement, ev.content);
+						if (this.liveEl.parentElement) this.addCopyButton(this.liveEl.parentElement, text);
 					} else if (ev.toolCalls.length > 0) {
 						// Tool-only round: the calls show on their result rows, so no bubble here.
 						this.liveEl.parentElement?.addClass('dg-msg-step');
